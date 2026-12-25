@@ -33,6 +33,10 @@ export async function POST(request: NextRequest) {
     });
     return response;
   } catch (error) {
+    if (error instanceof Error && error.name.startsWith("Libsql")) {
+      console.error("Login gagal karena database:", error);
+      return NextResponse.json({ error: "Server sedang bermasalah. Coba lagi sebentar lagi." }, { status: 500 });
+    }
     if (email) recordFailedLogin(email);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Gagal masuk." },

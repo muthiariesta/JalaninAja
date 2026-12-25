@@ -75,11 +75,9 @@ export async function POST(request: NextRequest) {
     }
     if (!findCity(city)) return NextResponse.json({ error: "Kota tidak tersedia. Pilih kota dari daftar pencarian." }, { status: 400 });
     // Traveler and Warrior can only report in their own domisili city
-    if (user.role !== "superadmin") {
-      const userCity = (user.city || "").toLowerCase();
-      if (!userCity || userCity !== city.toLowerCase()) {
-        return NextResponse.json({ error: "Anda hanya dapat mengirim laporan untuk kota domisili Anda." }, { status: 403 });
-      }
+    const userCity = (user.city || "").toLowerCase();
+    if (!userCity || userCity !== city.toLowerCase()) {
+      return NextResponse.json({ error: `Kamu hanya bisa mengirim laporan untuk kota domisili kamu${user.city ? `, ${user.city}` : ""}.` }, { status: 403 });
     }
     if (!REPORT_TYPES.includes(type)) return NextResponse.json({ error: "Jenis laporan tidak valid" }, { status: 400 });
     if (!SEVERITIES.includes(severity)) return NextResponse.json({ error: "Tingkat laporan tidak valid" }, { status: 400 });

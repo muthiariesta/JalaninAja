@@ -209,10 +209,10 @@ export function calculateSafetyScore(
 }
 
 export function getSafetyLabel(score: number): { label: string; color: string; bg: string } {
-  if (score >= 80) return { label: "Aman untuk Perjalanan", color: "text-emerald-400", bg: "bg-emerald-500/20" };
-  if (score >= 60) return { label: "Cukup Aman, Tetap Waspada", color: "text-yellow-400", bg: "bg-yellow-500/20" };
-  if (score >= 40) return { label: "Waspada Kondisi Perjalanan", color: "text-orange-400", bg: "bg-orange-500/20" };
-  return { label: "Tunda Perjalanan Jika Bisa", color: "text-red-400", bg: "bg-red-500/20" };
+  if (score >= 80) return { label: "Aman untuk jalan", color: "text-emerald-400", bg: "bg-emerald-500/20" };
+  if (score >= 60) return { label: "Cukup aman, tetap waspada", color: "text-yellow-400", bg: "bg-yellow-500/20" };
+  if (score >= 40) return { label: "Waspada di jalan", color: "text-orange-400", bg: "bg-orange-500/20" };
+  return { label: "Tunda dulu kalau bisa", color: "text-red-400", bg: "bg-red-500/20" };
 }
 
 export function getTravelRecommendations(

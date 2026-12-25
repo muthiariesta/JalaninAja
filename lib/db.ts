@@ -1,12 +1,7 @@
-import fs from "fs";
-import path from "path";
-import initSqlJs from "sql.js";
 import crypto from "crypto";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "jalaninaja.sqlite");
-
-type SqlDatabase = any;
+import type { Client } from "@libsql/client";
+import { getClient, queryAll, queryOne, run, runBatch, scalar } from "@/lib/db-client";
+import { SEED_REPORTS } from "@/lib/seed-reports";
 
 export type ReportType =
   | "macet"
@@ -125,900 +120,46 @@ export interface NewReportInput {
   userRole?: UserRole | null;
 }
 
-type SeedReport = NewReportInput & {
-  status?: ReportStatus;
-  upvotes?: number;
-  downvotes?: number;
-  minutesAgo?: number;
-};
+const SEED_DEMO = process.env.SEED_DEMO !== "false";
 
-let cachedDb: SqlDatabase | null = null;
-let loadingDb: Promise<SqlDatabase> | null = null;
+// Disimpan di globalThis karena Next bisa memuat modul ini lebih dari sekali dalam satu proses.
+const shared = globalThis as typeof globalThis & { jalaninajaDb?: Promise<Client> };
 
-function r(
-  city: string,
-  type: ReportType,
-  location: string,
-  description: string,
-  severity: ReportSeverity,
-  status: ReportStatus,
-  upvotes: number,
-  downvotes: number,
-  minutesAgo: number,
-): SeedReport {
-  return {
-    city,
-    type,
-    location,
-    description,
-    severity,
-    status,
-    upvotes,
-    downvotes,
-    minutesAgo,
-  };
-}
-
-const SEED_REPORTS: SeedReport[] = [
-  r(
-    "Bandung",
-    "macet",
-    "Asia Afrika",
-    "Arus padat di pusat kota. Banyak kendaraan wisata dan parkir sekitar kawasan penuh.",
-    "buruk",
-    "verified",
-    18,
-    1,
-    18,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Dago",
-    "Kepadatan meningkat di simpang utama. Kendaraan bergerak perlahan.",
-    "sedang",
-    "verified",
-    13,
-    0,
-    28,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Pasteur",
-    "Antrean panjang menuju akses tol. Waktu tempuh bertambah sekitar 20 menit.",
-    "buruk",
-    "verified",
-    15,
-    1,
-    36,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Buah Batu",
-    "Arus padat karena volume kendaraan naik setelah hujan.",
-    "sedang",
-    "verified",
-    10,
-    0,
-    44,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Soekarno Hatta",
-    "Kepadatan di beberapa simpang besar. Pengendara perlu menambah waktu perjalanan.",
-    "buruk",
-    "verified",
-    16,
-    2,
-    52,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Cihampelas",
-    "Kendaraan wisata dan angkot membuat laju tersendat.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    61,
-  ),
-  r(
-    "Bandung",
-    "banjir",
-    "Buah Batu",
-    "Genangan sedang setelah hujan deras. Motor perlu mengurangi kecepatan.",
-    "sedang",
-    "verified",
-    11,
-    0,
-    74,
-  ),
-  r(
-    "Bandung",
-    "banjir",
-    "Gedebage",
-    "Ada genangan pada ruas rendah. Lajur kiri lebih lambat.",
-    "buruk",
-    "verified",
-    14,
-    1,
-    83,
-  ),
-  r(
-    "Bandung",
-    "tutup",
-    "Kiaracondong",
-    "Sebagian akses dibatasi karena pekerjaan utilitas.",
-    "sedang",
-    "verified",
-    8,
-    1,
-    92,
-  ),
-  r(
-    "Bandung",
-    "kecelakaan",
-    "Sukajadi",
-    "Insiden ringan membuat kendaraan melambat. Petugas sudah berada di lokasi.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    25,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Antapani",
-    "Laporan kepadatan belum kuat karena hanya satu pengguna yang mengonfirmasi.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    39,
-  ),
-  r(
-    "Bandung",
-    "banjir",
-    "Cibiru",
-    "Laporan genangan tidak sesuai kondisi terbaru menurut beberapa pengguna.",
-    "sedang",
-    "rejected",
-    1,
-    5,
-    70,
-  ),
-  r(
-    "Bandung",
-    "macet",
-    "Cimahi arah Bandung",
-    "Laporan lama, banyak pengguna menandai tidak valid.",
-    "buruk",
-    "rejected",
-    0,
-    6,
-    130,
-  ),
-
-  r(
-    "Jakarta",
-    "macet",
-    "Semanggi",
-    "Antrean panjang arah Cawang. Perjalanan lebih lambat dari kondisi normal.",
-    "buruk",
-    "verified",
-    24,
-    1,
-    12,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "Kuningan",
-    "Kepadatan tinggi di area perkantoran. Kendaraan bergerak pelan.",
-    "buruk",
-    "verified",
-    21,
-    1,
-    19,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "Thamrin",
-    "Arus padat karena pembatasan lajur dan volume kendaraan tinggi.",
-    "sedang",
-    "verified",
-    14,
-    0,
-    31,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "TB Simatupang",
-    "Kepadatan menuju Fatmawati. Waktu tempuh meningkat.",
-    "sedang",
-    "verified",
-    12,
-    0,
-    48,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "Kelapa Gading",
-    "Kendaraan padat di akses pusat belanja dan area permukiman.",
-    "sedang",
-    "verified",
-    10,
-    0,
-    55,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "Pancoran",
-    "Kepadatan di simpang utama dan akses jalan layang.",
-    "buruk",
-    "verified",
-    17,
-    1,
-    63,
-  ),
-  r(
-    "Jakarta",
-    "banjir",
-    "Kemang",
-    "Genangan cukup tinggi di beberapa titik rendah. Motor disarankan memilih rute lain.",
-    "buruk",
-    "verified",
-    19,
-    2,
-    71,
-  ),
-  r(
-    "Jakarta",
-    "banjir",
-    "Pluit",
-    "Genangan sedang setelah hujan. Kendaraan kecil masih bisa melintas perlahan.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    88,
-  ),
-  r(
-    "Jakarta",
-    "tutup",
-    "Menteng",
-    "Lajur kanan dibatasi sementara karena pekerjaan jalan.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    35,
-  ),
-  r(
-    "Jakarta",
-    "macet",
-    "Pasar Minggu",
-    "Laporan kepadatan belum cukup kuat untuk tampil di dashboard.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    43,
-  ),
-  r(
-    "Jakarta",
-    "banjir",
-    "Cakung",
-    "Laporan genangan ditolak karena tidak sesuai update pengguna lain.",
-    "buruk",
-    "rejected",
-    0,
-    7,
-    95,
-  ),
-  r(
-    "Jakarta",
-    "kecelakaan",
-    "Rawamangun",
-    "Laporan insiden ditandai tidak valid oleh komunitas.",
-    "sedang",
-    "rejected",
-    1,
-    4,
-    116,
-  ),
-
-  r(
-    "Semarang",
-    "banjir",
-    "Kaligawe",
-    "Genangan sedang di ruas rendah. Kendaraan berat masih bisa melintas.",
-    "buruk",
-    "verified",
-    16,
-    1,
-    42,
-  ),
-  r(
-    "Semarang",
-    "macet",
-    "Simpang Lima",
-    "Kepadatan di pusat kota dan area parkir penuh.",
-    "sedang",
-    "verified",
-    10,
-    0,
-    50,
-  ),
-  r(
-    "Semarang",
-    "banjir",
-    "Banjir Kanal Barat",
-    "Potensi luapan setelah hujan intensitas tinggi.",
-    "buruk",
-    "verified",
-    13,
-    1,
-    79,
-  ),
-  r(
-    "Semarang",
-    "tutup",
-    "Pandanaran",
-    "Sebagian lajur ditutup sementara karena perbaikan drainase.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    66,
-  ),
-  r(
-    "Semarang",
-    "macet",
-    "Tembalang",
-    "Laporan macet belum tervalidasi cukup pengguna.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    28,
-  ),
-  r(
-    "Semarang",
-    "banjir",
-    "Pedurungan",
-    "Laporan genangan sudah ditandai tidak valid oleh komunitas.",
-    "sedang",
-    "rejected",
-    1,
-    4,
-    121,
-  ),
-
-  r(
-    "Yogyakarta",
-    "macet",
-    "Malioboro",
-    "Arus wisatawan meningkat. Parkir sekitar kawasan mulai penuh.",
-    "sedang",
-    "verified",
-    14,
-    0,
-    20,
-  ),
-  r(
-    "Yogyakarta",
-    "macet",
-    "Kaliurang",
-    "Kendaraan padat ke arah kampus dan kawasan kuliner.",
-    "sedang",
-    "verified",
-    8,
-    0,
-    73,
-  ),
-  r(
-    "Yogyakarta",
-    "kecelakaan",
-    "Ring Road Utara",
-    "Laju kendaraan melambat karena penanganan insiden ringan.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    19,
-  ),
-  r(
-    "Yogyakarta",
-    "banjir",
-    "Kotagede",
-    "Laporan genangan ditolak karena tidak sesuai kondisi lapangan terbaru.",
-    "sedang",
-    "rejected",
-    0,
-    4,
-    93,
-  ),
-
-  r(
-    "Surabaya",
-    "macet",
-    "Basuki Rahmat",
-    "Arus padat di kawasan perkantoran. Waktu tempuh bertambah sekitar 15 menit.",
-    "sedang",
-    "verified",
-    12,
-    0,
-    29,
-  ),
-  r(
-    "Surabaya",
-    "tutup",
-    "Ahmad Yani",
-    "Satu lajur ditutup karena perbaikan jalan. Gunakan lajur lambat.",
-    "sedang",
-    "verified",
-    11,
-    1,
-    44,
-  ),
-  r(
-    "Surabaya",
-    "macet",
-    "Darmo",
-    "Kepadatan meningkat setelah hujan ringan. Kendaraan bergerak pelan.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    51,
-  ),
-  r(
-    "Surabaya",
-    "banjir",
-    "Mayjen Sungkono",
-    "Genangan ringan setelah hujan. Lajur kiri lebih lambat.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    33,
-  ),
-  r(
-    "Surabaya",
-    "macet",
-    "Kenjeran",
-    "Laporan macet ditolak karena kondisi sudah kembali normal.",
-    "sedang",
-    "rejected",
-    1,
-    5,
-    122,
-  ),
-
-  r(
-    "Denpasar",
-    "macet",
-    "Bypass Ngurah Rai",
-    "Antrean kendaraan menuju bandara. Berangkat lebih awal disarankan.",
-    "buruk",
-    "verified",
-    17,
-    0,
-    62,
-  ),
-  r(
-    "Denpasar",
-    "macet",
-    "Sunset Road",
-    "Kepadatan sedang arah Legian. Banyak kendaraan wisata dan logistik.",
-    "sedang",
-    "verified",
-    10,
-    0,
-    54,
-  ),
-  r(
-    "Denpasar",
-    "banjir",
-    "Renon",
-    "Genangan ringan setelah hujan. Kondisi masih bisa dilalui.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    42,
-  ),
-  r(
-    "Denpasar",
-    "macet",
-    "Sanur",
-    "Laporan kepadatan ditolak karena rute sudah lancar.",
-    "sedang",
-    "rejected",
-    0,
-    4,
-    80,
-  ),
-
-  r(
-    "Makassar",
-    "macet",
-    "AP Pettarani",
-    "Kepadatan pada simpang utama. Laju kendaraan tersendat saat jam pulang kerja.",
-    "buruk",
-    "verified",
-    15,
-    1,
-    38,
-  ),
-  r(
-    "Makassar",
-    "banjir",
-    "Urip Sumoharjo",
-    "Genangan sedang di beberapa titik setelah hujan. Pengendara motor perlu waspada.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    86,
-  ),
-  r(
-    "Makassar",
-    "macet",
-    "Perintis Kemerdekaan",
-    "Arus padat arah kampus dan bandara.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    40,
-  ),
-  r(
-    "Makassar",
-    "kecelakaan",
-    "Panakkukang",
-    "Laporan insiden ditolak karena tidak ditemukan hambatan terbaru.",
-    "sedang",
-    "rejected",
-    0,
-    4,
-    99,
-  ),
-
-  r(
-    "Medan",
-    "macet",
-    "Gatot Subroto",
-    "Arus padat ke arah pusat kota. Banyak kendaraan berhenti di simpang.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    67,
-  ),
-  r(
-    "Medan",
-    "banjir",
-    "Ring Road",
-    "Genangan sedang setelah hujan deras. Kendaraan kecil melambat.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    81,
-  ),
-  r(
-    "Medan",
-    "macet",
-    "Sisingamangaraja",
-    "Laporan macet ditolak karena sudah tidak relevan.",
-    "sedang",
-    "rejected",
-    1,
-    4,
-    140,
-  ),
-
-  r(
-    "Palembang",
-    "banjir",
-    "Kolonel H. Burlian",
-    "Genangan sedang di sisi kiri jalan. Perjalanan motor melambat.",
-    "sedang",
-    "verified",
-    7,
-    0,
-    95,
-  ),
-  r(
-    "Palembang",
-    "macet",
-    "Jembatan Ampera",
-    "Kepadatan arah pusat kota saat volume kendaraan meningkat.",
-    "sedang",
-    "verified",
-    8,
-    0,
-    44,
-  ),
-  r(
-    "Palembang",
-    "macet",
-    "Sudirman",
-    "Laporan kepadatan belum mendapat cukup persetujuan.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    72,
-  ),
-
-  r(
-    "Pekanbaru",
-    "macet",
-    "Jenderal Sudirman",
-    "Kepadatan sedang di area perkantoran dan pusat belanja.",
-    "sedang",
-    "verified",
-    6,
-    0,
-    120,
-  ),
-  r(
-    "Pekanbaru",
-    "banjir",
-    "HR Soebrantas",
-    "Genangan ringan setelah hujan. Motor perlu waspada.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    68,
-  ),
-
-  r(
-    "Malang",
-    "macet",
-    "Soekarno Hatta",
-    "Kepadatan sekitar kampus dan pusat kuliner. Kendaraan bergerak lambat.",
-    "sedang",
-    "verified",
-    8,
-    0,
-    36,
-  ),
-  r(
-    "Malang",
-    "macet",
-    "Ijen",
-    "Arus padat di area wisata dan kuliner.",
-    "sedang",
-    "verified",
-    7,
-    0,
-    58,
-  ),
-  r(
-    "Malang",
-    "banjir",
-    "Blimbing",
-    "Laporan genangan belum tervalidasi komunitas.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    48,
-  ),
-
-  r(
-    "Bekasi",
-    "macet",
-    "Ahmad Yani",
-    "Kepadatan arah Summarecon dan pintu tol. Waktu tempuh meningkat.",
-    "buruk",
-    "verified",
-    12,
-    1,
-    42,
-  ),
-  r(
-    "Bekasi",
-    "macet",
-    "Kalimalang",
-    "Arus padat menuju Jakarta. Kendaraan bergerak perlahan.",
-    "buruk",
-    "verified",
-    14,
-    0,
-    55,
-  ),
-  r(
-    "Bekasi",
-    "banjir",
-    "Pondok Gede",
-    "Genangan ringan dilaporkan, menunggu konfirmasi pengguna lain.",
-    "sedang",
-    "pending",
-    2,
-    0,
-    64,
-  ),
-
-  r(
-    "Depok",
-    "macet",
-    "Margonda",
-    "Kepadatan tinggi di sekitar kampus dan pusat belanja.",
-    "buruk",
-    "verified",
-    11,
-    0,
-    18,
-  ),
-  r(
-    "Depok",
-    "macet",
-    "Cimanggis",
-    "Arus padat menuju akses tol dan kawasan permukiman.",
-    "sedang",
-    "verified",
-    9,
-    0,
-    57,
-  ),
-  r(
-    "Depok",
-    "kecelakaan",
-    "Sawangan",
-    "Laporan insiden ringan belum mendapat konfirmasi cukup.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    74,
-  ),
-
-  r(
-    "Bogor",
-    "macet",
-    "Baranangsiang",
-    "Arus menuju terminal dan tol tersendat. Hindari jam sibuk.",
-    "sedang",
-    "verified",
-    10,
-    0,
-    47,
-  ),
-  r(
-    "Bogor",
-    "banjir",
-    "Tanah Sareal",
-    "Genangan sedang setelah hujan. Pengendara motor disarankan waspada.",
-    "sedang",
-    "verified",
-    8,
-    0,
-    88,
-  ),
-  r(
-    "Bogor",
-    "longsor",
-    "Puncak",
-    "Laporan longsor kecil belum tervalidasi komunitas.",
-    "buruk",
-    "pending",
-    2,
-    0,
-    99,
-  ),
-
-  r(
-    "Mataram",
-    "macet",
-    "Cakranegara",
-    "Arus ramai lancar, hanya melambat di sekitar pusat belanja.",
-    "baik",
-    "verified",
-    5,
-    0,
-    76,
-  ),
-  r(
-    "Kupang",
-    "macet",
-    "El Tari",
-    "Arus kendaraan relatif lancar. Hambatan hanya di simpang tertentu.",
-    "baik",
-    "verified",
-    4,
-    0,
-    105,
-  ),
-  r(
-    "Manado",
-    "banjir",
-    "Malalayang",
-    "Genangan ringan di beberapa titik setelah hujan.",
-    "sedang",
-    "pending",
-    1,
-    0,
-    85,
-  ),
-  r(
-    "Jayapura",
-    "macet",
-    "Abepura",
-    "Kepadatan sedang di akses utama permukiman dan kampus.",
-    "sedang",
-    "verified",
-    6,
-    0,
-    112,
-  ),
-];
-
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-async function getDb(): Promise<SqlDatabase> {
-  if (cachedDb) return cachedDb;
-  if (loadingDb) return loadingDb;
-
-  loadingDb = (async () => {
-    ensureDataDir();
-    const SQL = await initSqlJs({
-      locateFile: (file: string) =>
-        path.join(process.cwd(), "node_modules", "sql.js", "dist", file),
-    });
-    const fileBuffer = fs.existsSync(DB_FILE)
-      ? fs.readFileSync(DB_FILE)
-      : undefined;
-    const db = fileBuffer ? new SQL.Database(fileBuffer) : new SQL.Database();
-    initializeSchema(db);
-    seedReports(db);
-    normalizeVerifiedReportValidation(db);
-    persistDb(db);
-    cachedDb = db as SqlDatabase;
-    return cachedDb;
-  })();
-
-  return loadingDb;
-}
-
-function tableColumns(db: SqlDatabase, table: string): string[] {
-  try {
-    const result = db.exec(`PRAGMA table_info(${table})`);
-    if (!result?.[0]?.values) return [];
-    const nameIndex = result[0].columns.indexOf("name");
-    return result[0].values.map((row: unknown[]) => String(row[nameIndex]));
-  } catch {
-    return [];
+function getDb(): Promise<Client> {
+  if (!shared.jalaninajaDb) {
+    const ready = (async () => {
+      const db = getClient();
+      await initializeSchema(db);
+      await ensureSuperadmin(db);
+      if (SEED_DEMO) {
+        await seedUsers(db);
+        await seedReports(db);
+      }
+      await normalizeVerifiedReportValidation(db);
+      return db;
+    })();
+    // Koneksi yang gagal tidak boleh tersimpan; permintaan berikutnya mencoba lagi.
+    ready.catch(() => { shared.jalaninajaDb = undefined; });
+    shared.jalaninajaDb = ready;
   }
+  return shared.jalaninajaDb;
 }
 
-function hasTable(db: SqlDatabase, table: string): boolean {
-  return !!queryOne<{ name: string }>(
+async function tableColumns(db: Client, table: string): Promise<string[]> {
+  return (await queryAll<{ name: string }>(db, `PRAGMA table_info(${table})`)).map((row) => row.name);
+}
+
+async function hasTable(db: Client, table: string): Promise<boolean> {
+  return !!await queryOne<{ name: string }>(
     db,
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
     [table],
   );
 }
 
-function addColumnIfMissing(db: SqlDatabase, table: string, column: string, definition: string) {
-  const columns = tableColumns(db, table);
-  if (!columns.includes(column)) db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+async function addColumnIfMissing(db: Client, table: string, column: string, definition: string) {
+  const columns = await tableColumns(db, table);
+  if (!columns.includes(column)) await run(db, `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
 function createPasswordHash(password: string, salt = crypto.randomBytes(16).toString("hex")): string {
@@ -1053,8 +194,8 @@ function reportSelectSql(where = "", order = "ORDER BY datetime(r.reported_at) D
   `;
 }
 
-function initializeSchema(db: SqlDatabase) {
-  db.run(`
+async function initializeSchema(db: Client) {
+  await db.executeMultiple(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -1160,24 +301,24 @@ function initializeSchema(db: SqlDatabase) {
     );
   `);
 
-  addColumnIfMissing(db, "reports", "district", "TEXT");
-  addColumnIfMissing(db, "reports", "photo_url", "TEXT");
-  addColumnIfMissing(db, "reports", "source", "TEXT NOT NULL DEFAULT 'community'");
-  addColumnIfMissing(db, "reports", "auto_detected", "INTEGER NOT NULL DEFAULT 0");
-  addColumnIfMissing(db, "reports", "user_id", "INTEGER");
-  addColumnIfMissing(db, "reports", "validation_note", "TEXT");
-  addColumnIfMissing(db, "reports", "moderated_at", "TEXT");
-  addColumnIfMissing(db, "reports", "moderated_by", "INTEGER");
-  addColumnIfMissing(db, "reports", "penalty_applied", "INTEGER NOT NULL DEFAULT 0");
-  addColumnIfMissing(db, "users", "city", "TEXT");
-  addColumnIfMissing(db, "warrior_news", "deleted_at", "TEXT");
-  addColumnIfMissing(db, "report_votes", "user_id", "INTEGER");
-  addColumnIfMissing(db, "users", "city_changed_at", "TEXT");
+  await addColumnIfMissing(db, "reports", "district", "TEXT");
+  await addColumnIfMissing(db, "reports", "photo_url", "TEXT");
+  await addColumnIfMissing(db, "reports", "source", "TEXT NOT NULL DEFAULT 'community'");
+  await addColumnIfMissing(db, "reports", "auto_detected", "INTEGER NOT NULL DEFAULT 0");
+  await addColumnIfMissing(db, "reports", "user_id", "INTEGER");
+  await addColumnIfMissing(db, "reports", "validation_note", "TEXT");
+  await addColumnIfMissing(db, "reports", "moderated_at", "TEXT");
+  await addColumnIfMissing(db, "reports", "moderated_by", "INTEGER");
+  await addColumnIfMissing(db, "reports", "penalty_applied", "INTEGER NOT NULL DEFAULT 0");
+  await addColumnIfMissing(db, "users", "city", "TEXT");
+  await addColumnIfMissing(db, "warrior_news", "deleted_at", "TEXT");
+  await addColumnIfMissing(db, "report_votes", "user_id", "INTEGER");
+  await addColumnIfMissing(db, "users", "city_changed_at", "TEXT");
 
-  const favoriteColumns = tableColumns(db, "favorite_cities");
-  if (hasTable(db, "favorite_cities") && !favoriteColumns.includes("user_id")) {
-    db.run("ALTER TABLE favorite_cities RENAME TO favorite_cities_old");
-    db.run(`
+  const favoriteColumns = await tableColumns(db, "favorite_cities");
+  if (await hasTable(db, "favorite_cities") && !favoriteColumns.includes("user_id")) {
+    await run(db, "ALTER TABLE favorite_cities RENAME TO favorite_cities_old");
+    await run(db, `
       CREATE TABLE favorite_cities (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
@@ -1187,23 +328,37 @@ function initializeSchema(db: SqlDatabase) {
         UNIQUE(user_id, city)
       )
     `);
-    db.run(`
+    await run(db, `
       INSERT OR IGNORE INTO favorite_cities (user_id, city, province, added_at)
       SELECT 1, city, province, added_at FROM favorite_cities_old
     `);
-    db.run("DROP TABLE favorite_cities_old");
+    await run(db, "DROP TABLE favorite_cities_old");
   }
 
-  db.run("UPDATE reports SET severity = 'baik' WHERE severity = 'rendah'");
-  db.run("UPDATE reports SET severity = 'buruk' WHERE severity = 'tinggi'");
-  db.run("UPDATE reports SET status = 'pending' WHERE status NOT IN ('pending', 'verified', 'rejected', 'resolved')");
-  db.run("UPDATE reports SET source = 'community' WHERE source IS NULL OR source = ''");
-  db.run("UPDATE reports SET auto_detected = 0 WHERE auto_detected IS NULL");
+  await run(db, "UPDATE reports SET severity = 'baik' WHERE severity = 'rendah'");
+  await run(db, "UPDATE reports SET severity = 'buruk' WHERE severity = 'tinggi'");
+  await run(db, "UPDATE reports SET status = 'pending' WHERE status NOT IN ('pending', 'verified', 'rejected', 'resolved')");
+  await run(db, "UPDATE reports SET source = 'community' WHERE source IS NULL OR source = ''");
+  await run(db, "UPDATE reports SET auto_detected = 0 WHERE auto_detected IS NULL");
 
-  seedUsers(db);
 }
 
-function seedUsers(db: SqlDatabase) {
+/** Akun admin pertama untuk server publik, dibuat dari env dan bukan dari kata sandi demo. */
+async function ensureSuperadmin(db: Client) {
+  const email = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.SUPERADMIN_PASSWORD;
+  if (!email || !password) return;
+  const existing = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = ?", [email]);
+  if (existing) return;
+  const now = new Date().toISOString();
+  await run(
+    db,
+    "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES ('Superadmin', ?, 'Jakarta', ?, 'superadmin', 'active', 100, ?, ?)",
+    [email, createPasswordHash(password), now, now],
+  );
+}
+
+async function seedUsers(db: Client) {
   const now = new Date().toISOString();
   const seeds = [
     { name: "Superadmin JalaninAja", email: "superadmin@jalaninaja.local", password: "admin123", role: "superadmin" as UserRole, status: "active" as UserStatus, reputation: 100, city: "Jakarta" },
@@ -1219,22 +374,23 @@ function seedUsers(db: SqlDatabase) {
     { name: "Salsa Wijaya", email: "salsa@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 28, city: "Denpasar" },
   ];
 
-  seeds.forEach((seed) => {
-    const existing = queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [seed.email]);
+  const hasOwnAdmin = Boolean(process.env.SUPERADMIN_EMAIL && process.env.SUPERADMIN_PASSWORD);
+  for (const seed of seeds) {
+    if (hasOwnAdmin && seed.role === "superadmin") continue;
+    const existing = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [seed.email]);
     if (existing) {
-      db.run("UPDATE users SET city = COALESCE(city, ?) WHERE id = ?", [seed.city, existing.id]);
-      return;
+      await run(db, "UPDATE users SET city = COALESCE(city, ?) WHERE id = ?", [seed.city, existing.id]);
+      continue;
     }
-    db.run(
-      "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    await run(db, "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [seed.name, seed.email.toLowerCase(), seed.city, createPasswordHash(seed.password), seed.role, seed.status, seed.reputation, now, seed.status === "active" ? now : null],
     );
-  });
+  }
 
-  const hasApps = scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_applications") || 0;
+  const hasApps = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_applications")) || 0;
   if (hasApps === 0) {
-    const appUser = queryOne<{ id: number }>(db, "SELECT id FROM users WHERE email = ?", ["nadia@jalaninaja.local"]);
-    if (appUser) db.run("INSERT INTO warrior_applications (user_id, reason, status, created_at) VALUES (?, ?, 'pending', ?)", [appUser.id, "Saya sering memantau rute Kuningan dan Semanggi saat pulang kerja.", now]);
+    const appUser = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE email = ?", ["nadia@jalaninaja.local"]);
+    if (appUser) await run(db, "INSERT INTO warrior_applications (user_id, reason, status, created_at) VALUES (?, ?, 'pending', ?)", [appUser.id, "Saya sering memantau rute Kuningan dan Semanggi saat pulang kerja.", now]);
   }
 }
 
@@ -1258,13 +414,6 @@ function demoPoint(city: string, location: string, index: number) {
   const angle = ((hash % 360) * Math.PI) / 180;
   const radius = 0.006 + (hash % 5) * 0.002;
   return { lat: Number((base.lat + Math.sin(angle) * radius).toFixed(6)), lon: Number((base.lon + Math.cos(angle) * radius).toFixed(6)) };
-}
-
-function demoPhoto(type: ReportType, severity: ReportSeverity, index: number) {
-  const color = severity === "baik" ? "#16a34a" : severity === "buruk" ? "#dc2626" : "#f59e0b";
-  const label = type === "macet" ? "MACET" : type === "banjir" ? "BANJIR" : type === "kecelakaan" ? "INSIDEN" : type === "tutup" ? "DITUTUP" : "LONGSOR";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#0f172a"/><stop offset="1" stop-color="${color}"/></linearGradient></defs><rect width="640" height="420" fill="url(#g)"/><rect x="36" y="36" width="568" height="348" rx="32" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.28)"/><circle cx="105" cy="105" r="32" fill="rgba(255,255,255,.22)"/><path d="M70 306 C160 230 220 260 305 206 C388 152 468 174 570 104 L570 348 L70 348 Z" fill="rgba(255,255,255,.18)"/><text x="56" y="220" fill="white" font-size="56" font-family="Arial" font-weight="700">${label}</text><text x="58" y="260" fill="rgba(255,255,255,.78)" font-size="24" font-family="Arial">Foto laporan demo #${index + 1}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 function verificationTimestampFromReportedAt(reportedAt: string, offsetMinutes = 10) {
@@ -1293,8 +442,8 @@ function moderatorIdForCity(city: string) {
   return 2;
 }
 
-function normalizeVerifiedReportValidation(db: SqlDatabase) {
-  const rows = queryAll<{
+async function normalizeVerifiedReportValidation(db: Client) {
+  const rows = await queryAll<{
     id: number;
     city: string;
     type: ReportType;
@@ -1307,56 +456,57 @@ function normalizeVerifiedReportValidation(db: SqlDatabase) {
     "SELECT id, city, type, source, reported_at, validation_note, moderated_by FROM reports WHERE status = 'verified'",
   );
 
-  rows.forEach((report) => {
+  const updates = rows.flatMap((report) => {
     const genericNote = "Sudah ditinjau oleh Road Warrior kota terkait.";
-    const validationNote = !report.validation_note?.trim() || report.validation_note.trim() === genericNote
-      ? defaultValidationNote(report.type, report.source)
-      : report.validation_note;
-    const moderatedBy = report.source === "community" ? report.moderated_by ?? moderatorIdForCity(report.city) : report.moderated_by;
-    db.run(
-      "UPDATE reports SET validation_note = ?, moderated_at = ?, moderated_by = ? WHERE id = ?",
-      [validationNote, verificationTimestampFromReportedAt(report.reported_at), moderatedBy ?? null, report.id],
-    );
+    const needsNote = !report.validation_note?.trim() || report.validation_note.trim() === genericNote;
+    const needsModerator = report.source === "community" && report.moderated_by === null;
+    if (!needsNote && !needsModerator) return [];
+    return [{
+      sql: "UPDATE reports SET validation_note = ?, moderated_at = ?, moderated_by = ? WHERE id = ?",
+      params: [
+        needsNote ? defaultValidationNote(report.type, report.source) : report.validation_note,
+        verificationTimestampFromReportedAt(report.reported_at),
+        needsModerator ? moderatorIdForCity(report.city) : report.moderated_by,
+        report.id,
+      ],
+    }];
   });
+  await runBatch(db, updates);
 }
 
-function seedWarriorNews(db: SqlDatabase) {
-  const count = scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_news") || 0;
+async function seedWarriorNews(db: Client) {
+  const count = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_news")) || 0;
   if (count > 0) return;
-  const warrior = queryOne<{ id: number }>(db, "SELECT id FROM users WHERE role = 'warrior' ORDER BY id LIMIT 1");
+  const warrior = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE role = 'warrior' ORDER BY id LIMIT 1");
   if (!warrior) return;
-  const now = new Date().toISOString();
-  const d13 = "2026-06-13T08:30:00.000Z";
-  const d14 = "2026-06-14T06:45:00.000Z";
+  const d13 = new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString();
+  const d14 = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
   const items: [string, string, string, string][] = [
     ["Bandung", "Pantauan Dago dan Pasteur", "Road Warrior melaporkan arus wisata mulai padat. Hindari jam pulang kerja jika menuju pusat kota.", d14],
     ["Jakarta", "Kuningan mulai padat", "Kepadatan naik di akses perkantoran. Gunakan rute alternatif bila menuju Semanggi.", d13],
     ["Surabaya", "Akses Ahmad Yani dipantau", "Satu lajur masih melambat karena pekerjaan jalan. Kurangi kecepatan di area penyempitan.", d13],
   ];
-  items.forEach((item) => db.run("INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", [warrior.id, item[0], item[1], item[2], item[3]]));
+  await runBatch(db, items.map((item) => ({ sql: "INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", params: [warrior.id, item[0], item[1], item[2], item[3]] })));
 }
 
-function seedReports(db: SqlDatabase) {
-  const count = scalar<number>(db, "SELECT COUNT(*) AS count FROM reports") || 0;
-  if (count >= 60) return;
-  if (count > 0) {
-    db.run("DELETE FROM report_votes");
-    db.run("DELETE FROM reports");
-  }
+async function seedReports(db: Client) {
+  const count = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM reports")) || 0;
+  // Hanya mengisi database kosong. Laporan yang sudah ada tidak pernah dihapus.
+  if (count > 0) return;
 
-  const statement = db.prepare(`
+  const insertSql = `
     INSERT INTO reports
     (city, type, location, district, description, severity, status, reported_at, upvotes, downvotes, latitude, longitude, photo_url, source, auto_detected, user_id, validation_note, moderated_at, moderated_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  `;
 
-  SEED_REPORTS.forEach((report, index) => {
+  const inserts = SEED_REPORTS.map((report, index) => {
     const point = demoPoint(report.city, report.location, index);
     const userId = index % 7 === 0 ? 2 : index % 5 === 0 ? 3 : index % 11 === 0 ? 7 : null;
     const status = report.status || "verified";
     const spreadMinutesAgo = status === "verified" ? ((report.minutesAgo || 120) + (index % 42) * 60) : (report.minutesAgo || 120);
     const reportedAt = new Date(Date.now() - spreadMinutesAgo * 60 * 1000).toISOString();
-    statement.run([
+    return { sql: insertSql, params: [
       report.city,
       report.type,
       report.location,
@@ -1369,18 +519,18 @@ function seedReports(db: SqlDatabase) {
       status === "pending" ? 0 : (report.downvotes ?? 0),
       report.latitude ?? point.lat,
       report.longitude ?? point.lon,
-      report.photoUrl ?? demoPhoto(report.type, report.severity, index),
+      report.photoUrl ?? null,
       "community",
       0,
       userId,
       status === "verified" ? defaultValidationNote(report.type) : null,
       status === "verified" ? verificationTimestampFromReportedAt(reportedAt) : null,
       status === "verified" ? moderatorIdForCity(report.city) : null,
-    ]);
+    ] };
   });
 
-  statement.free();
-  db.run(`
+  await runBatch(db, inserts);
+  await run(db, `
     UPDATE reports
     SET moderated_by = CASE
       WHEN moderated_by IS NOT NULL THEN moderated_by
@@ -1401,52 +551,9 @@ function seedReports(db: SqlDatabase) {
   seedWarriorNews(db);
 }
 
-function persistDb(db: SqlDatabase) {
-  ensureDataDir();
-  const data = db.export();
-  fs.writeFileSync(DB_FILE, Buffer.from(data));
-}
-
-function scalar<T>(
-  db: SqlDatabase,
-  sql: string,
-  params: unknown[] = [],
-): T | null {
-  const statement = db.prepare(sql);
-  statement.bind(params);
-  const value = statement.step()
-    ? (statement.getAsObject() as Record<string, unknown>)
-    : null;
-  statement.free();
-  if (!value) return null;
-  return Object.values(value)[0] as T;
-}
-
-function queryAll<T>(
-  db: SqlDatabase,
-  sql: string,
-  params: unknown[] = [],
-): T[] {
-  const statement = db.prepare(sql);
-  statement.bind(params);
-  const rows: T[] = [];
-  while (statement.step()) rows.push(statement.getAsObject() as T);
-  statement.free();
-  return rows;
-}
-
-function queryOne<T>(
-  db: SqlDatabase,
-  sql: string,
-  params: unknown[] = [],
-): T | null {
-  const rows = queryAll<T>(db, sql, params);
-  return rows[0] || null;
-}
-
 export async function getActiveUserCount(): Promise<number> {
   const db = await getDb();
-  return scalar<number>(db, "SELECT COUNT(*) AS count FROM users WHERE status = 'active'") || 0;
+  return (await scalar<number>(db, "SELECT COUNT(*) AS count FROM users WHERE status = 'active'")) || 0;
 }
 
 export async function getRequiredVotes(): Promise<number> {
@@ -1510,25 +617,27 @@ export async function getReportsByUser(userId: number): Promise<Report[]> {
 
 export async function getRecentReportStats(city?: string): Promise<Array<{ hour: string; count: number; rush_hour: number }>> {
   const db = await getDb();
-  const now = new Date();
-  const buckets: Array<{ hour: string; count: number; rush_hour: number }> = [];
-  for (let i = 47; i >= 0; i--) {
-    const start = new Date(now.getTime() - i * 60 * 60 * 1000);
-    start.setMinutes(0, 0, 0);
-    const end = new Date(start.getTime() + 60 * 60 * 1000);
-    const hour = start.toISOString();
-    const h = start.getHours();
-    const rush = h >= 6 && h <= 9 || h >= 16 && h <= 19 ? 1 : 0;
-    const params: unknown[] = [start.toISOString(), end.toISOString()];
-    let cityFilter = "";
-    if (city) {
-      cityFilter = " AND LOWER(city) LIKE LOWER(?)";
-      params.push(`%${city}%`);
-    }
-    const count = scalar<number>(db, `SELECT COUNT(*) AS count FROM reports WHERE status = 'verified' AND type = 'macet' AND datetime(reported_at) >= datetime(?) AND datetime(reported_at) < datetime(?)${cityFilter}`, params) || 0;
-    buckets.push({ hour, count, rush_hour: rush });
+  const HOUR = 60 * 60 * 1000;
+  const currentHour = Math.floor(Date.now() / HOUR) * HOUR;
+  const firstHour = currentHour - 47 * HOUR;
+  const params: unknown[] = [new Date(firstHour).toISOString()];
+  if (city) params.push(`%${city}%`);
+  const rows = await queryAll<{ reported_at: string }>(
+    db,
+    `SELECT reported_at FROM reports WHERE status = 'verified' AND type = 'macet' AND datetime(reported_at) >= datetime(?)${city ? " AND LOWER(city) LIKE LOWER(?)" : ""}`,
+    params,
+  );
+  const counts = new Map<number, number>();
+  for (const row of rows) {
+    const bucket = Math.floor(new Date(row.reported_at).getTime() / HOUR) * HOUR;
+    counts.set(bucket, (counts.get(bucket) || 0) + 1);
   }
-  return buckets;
+  return Array.from({ length: 48 }, (_, index) => {
+    const start = firstHour + index * HOUR;
+    const hour = new Date(start).getHours();
+    const rush = (hour >= 6 && hour <= 9) || (hour >= 16 && hour <= 19);
+    return { hour: new Date(start).toISOString(), count: counts.get(start) || 0, rush_hour: rush ? 1 : 0 };
+  });
 }
 
 export async function addReport(input: NewReportInput): Promise<Report> {
@@ -1541,10 +650,10 @@ export async function addReport(input: NewReportInput): Promise<Report> {
   const validationNote = trusted ? defaultValidationNote(input.type, source) : null;
   const moderatedAt = trusted ? verificationTimestampFromReportedAt(reportedAt) : null;
   const moderatedBy = input.userRole === "warrior" && input.userId ? input.userId : null;
-  const statement = db.prepare(
+  const { id } = await run(
+    db,
     `INSERT INTO reports (city, type, location, district, description, severity, status, reported_at, upvotes, downvotes, latitude, longitude, photo_url, source, auto_detected, user_id, validation_note, moderated_at, moderated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  statement.run([
+    [
     input.city,
     input.type,
     input.location,
@@ -1563,13 +672,11 @@ export async function addReport(input: NewReportInput): Promise<Report> {
     validationNote,
     moderatedAt,
     moderatedBy,
-  ]);
-  statement.free();
-  const id = scalar<number>(db, "SELECT last_insert_rowid() AS id") || 0;
+    ],
+  );
   if (input.userId && source !== "weather_auto") {
-    db.run("UPDATE users SET reputation = reputation + 3 WHERE id = ?", [input.userId]);
+    await run(db, "UPDATE users SET reputation = reputation + 3 WHERE id = ?", [input.userId]);
   }
-  persistDb(db);
   const report = await getReportById(id);
   if (!report) throw new Error("Gagal membuat laporan");
   return report;
@@ -1578,7 +685,7 @@ export async function addReport(input: NewReportInput): Promise<Report> {
 export async function ensureAutoWeatherReport(city: string, rain: number, probability = 0): Promise<Report | null> {
   if (rain < 3 && probability < 75) return null;
   const db = await getDb();
-  const existing = queryOne<{ id: number }>(
+  const existing = await queryOne<{ id: number }>(
     db,
     "SELECT id FROM reports WHERE city = ? AND source = 'weather_auto' AND datetime(reported_at) >= datetime(?) ORDER BY datetime(reported_at) DESC LIMIT 1",
     [city, new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()],
@@ -1617,14 +724,12 @@ export async function updateReportStatus(
   const nextDistrict = patch?.district !== undefined ? patch.district?.trim() || null : report.district;
   const nextLat = typeof patch?.latitude === "number" ? patch.latitude : report.latitude;
   const nextLon = typeof patch?.longitude === "number" ? patch.longitude : report.longitude;
-  db.run(
-    "UPDATE reports SET status = ?, location = ?, district = ?, latitude = ?, longitude = ?, validation_note = ?, moderated_at = ?, moderated_by = ? WHERE id = ?",
+  await run(db, "UPDATE reports SET status = ?, location = ?, district = ?, latitude = ?, longitude = ?, validation_note = ?, moderated_at = ?, moderated_by = ? WHERE id = ?",
     [status, nextLocation, nextDistrict, nextLat, nextLon, cleanedNote, moderatedAt, reviewerId ?? null, id],
   );
-  if (status === "verified" && report.user_id) db.run("UPDATE users SET reputation = reputation + 3 WHERE id = ?", [report.user_id]);
-  if (status === "rejected" && report.user_id) db.run("UPDATE users SET reputation = MAX(0, reputation - 3) WHERE id = ?", [report.user_id]);
-  if (reviewerId && (status === "verified" || status === "rejected")) db.run("UPDATE users SET reputation = reputation + 1 WHERE id = ?", [reviewerId]);
-  persistDb(db);
+  if (status === "verified" && report.user_id) await run(db, "UPDATE users SET reputation = reputation + 3 WHERE id = ?", [report.user_id]);
+  if (status === "rejected" && report.user_id) await run(db, "UPDATE users SET reputation = MAX(0, reputation - 3) WHERE id = ?", [report.user_id]);
+  if (reviewerId && (status === "verified" || status === "rejected")) await run(db, "UPDATE users SET reputation = reputation + 1 WHERE id = ?", [reviewerId]);
   return getReportById(id);
 }
 
@@ -1650,13 +755,11 @@ export async function updateOwnReport(
   const nextLon = typeof input.longitude === "number" ? input.longitude : report.longitude;
   const nextPhoto = input.photoUrl !== undefined ? input.photoUrl : report.photo_url;
 
-  db.run(
-    `UPDATE reports
+  await run(db, `UPDATE reports
      SET type = ?, location = ?, district = ?, description = ?, severity = ?, latitude = ?, longitude = ?, photo_url = ?
      WHERE id = ?`,
     [nextType, nextLocation, nextDistrict, nextDescription, nextSeverity, nextLat, nextLon, nextPhoto, id],
   );
-  persistDb(db);
   return getReportById(id);
 }
 
@@ -1669,9 +772,8 @@ export async function deleteOwnReport(user: User, id: number): Promise<boolean> 
   if (user.role === "traveler" && report.status === "verified") {
     throw new Error("Laporan terverifikasi tidak bisa dihapus langsung. Hubungi Road Warrior atau Superadmin untuk peninjauan.");
   }
-  db.run("DELETE FROM report_votes WHERE report_id = ?", [id]);
-  db.run("DELETE FROM reports WHERE id = ?", [id]);
-  persistDb(db);
+  await run(db, "DELETE FROM report_votes WHERE report_id = ?", [id]);
+  await run(db, "DELETE FROM reports WHERE id = ?", [id]);
   return true;
 }
 
@@ -1693,7 +795,7 @@ export async function voteReport(
       message: "Identitas perangkat tidak valid.",
     };
 
-  const previousVote = queryOne<{ vote: "up" | "down" }>(
+  const previousVote = await queryOne<{ vote: "up" | "down" }>(
     db,
     "SELECT vote FROM report_votes WHERE report_id = ? AND voter_id = ?",
     [id, safeVoterId],
@@ -1709,12 +811,10 @@ export async function voteReport(
     };
   }
 
-  db.run(
-    "INSERT INTO report_votes (report_id, voter_id, vote, voted_at, user_id) VALUES (?, ?, ?, ?, ?)",
+  await run(db, "INSERT INTO report_votes (report_id, voter_id, vote, voted_at, user_id) VALUES (?, ?, ?, ?, ?)",
     [id, safeVoterId, vote, new Date().toISOString(), userId ?? null],
   );
-  db.run(
-    vote === "up"
+  await run(db, vote === "up"
       ? "UPDATE reports SET upvotes = upvotes + 1 WHERE id = ?"
       : "UPDATE reports SET downvotes = downvotes + 1 WHERE id = ?",
     [id],
@@ -1723,25 +823,21 @@ export async function voteReport(
   const updated = await getReportById(id);
   if (updated) {
     if (updated.user_id) {
-      db.run(vote === "up" ? "UPDATE users SET reputation = reputation + 1 WHERE id = ?" : "UPDATE users SET reputation = MAX(0, reputation - 1) WHERE id = ?", [updated.user_id]);
+      await run(db, vote === "up" ? "UPDATE users SET reputation = reputation + 1 WHERE id = ?" : "UPDATE users SET reputation = MAX(0, reputation - 1) WHERE id = ?", [updated.user_id]);
     }
   }
 
-  persistDb(db);
   return { report: await getReportById(id), alreadyVoted: false };
 }
 
 export async function registerUser(name: string, email: string, password: string, city: string): Promise<User> {
   const db = await getDb();
   const cleanEmail = email.trim().toLowerCase();
-  const exists = queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [cleanEmail]);
+  const exists = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [cleanEmail]);
   if (exists) throw new Error("Email sudah terdaftar.");
-  db.run(
-    "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at) VALUES (?, ?, ?, ?, 'traveler', 'pending', 0, ?)",
+  const { id } = await run(db, "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at) VALUES (?, ?, ?, ?, 'traveler', 'pending', 0, ?)",
     [name.trim(), cleanEmail, city.trim(), createPasswordHash(password), new Date().toISOString()],
   );
-  const id = scalar<number>(db, "SELECT last_insert_rowid() AS id") || 0;
-  persistDb(db);
   const user = await getUserById(id);
   if (!user) throw new Error("Gagal membuat user.");
   return user;
@@ -1749,18 +845,18 @@ export async function registerUser(name: string, email: string, password: string
 
 export async function loginUser(email: string, password: string): Promise<{ user: User; token: string }> {
   const db = await getDb();
-  const row = queryOne<User & { password_hash: string }>(
+  const row = await queryOne<User & { password_hash: string }>(
     db,
     `SELECT ${publicUserColumns()}, password_hash FROM users WHERE LOWER(email) = LOWER(?)`,
     [email.trim().toLowerCase()],
   );
   if (!row || !verifyPassword(password, row.password_hash)) throw new Error("Email atau password salah.");
   if (row.status === "pending") throw new Error("Akun belum aktif. Tunggu persetujuan superadmin.");
+  if (row.status === "deleted") throw new Error("Akses akun ini sudah dicabut oleh Superadmin.");
   if (row.status === "rejected") throw new Error("Pendaftaran akun ditolak.");
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-  db.run("INSERT INTO sessions (user_id, token, created_at, expires_at) VALUES (?, ?, ?, ?)", [row.id, token, new Date().toISOString(), expiresAt]);
-  persistDb(db);
+  await run(db, "INSERT INTO sessions (user_id, token, created_at, expires_at) VALUES (?, ?, ?, ?)", [row.id, token, new Date().toISOString(), expiresAt]);
   const user: User = {
     id: row.id,
     name: row.name,
@@ -1783,7 +879,7 @@ export async function getUserById(id: number): Promise<User | null> {
 
 export async function getUserByToken(token: string): Promise<User | null> {
   const db = await getDb();
-  const user = queryOne<User>(
+  const user = await queryOne<User>(
     db,
     `SELECT ${publicUserColumns("u")} FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND datetime(s.expires_at) > datetime(?)`,
     [token, new Date().toISOString()],
@@ -1793,8 +889,7 @@ export async function getUserByToken(token: string): Promise<User | null> {
 
 export async function logoutToken(token: string): Promise<void> {
   const db = await getDb();
-  db.run("DELETE FROM sessions WHERE token = ?", [token]);
-  persistDb(db);
+  await run(db, "DELETE FROM sessions WHERE token = ?", [token]);
 }
 
 export async function listUsers(status?: UserStatus | "all"): Promise<User[]> {
@@ -1807,25 +902,21 @@ export async function listUsers(status?: UserStatus | "all"): Promise<User[]> {
 export async function reviewUser(userId: number, action: "approve" | "reject", reviewerId: number): Promise<User | null> {
   const db = await getDb();
   const status: UserStatus = action === "approve" ? "active" : "rejected";
-  db.run("UPDATE users SET status = ?, approved_at = ?, approved_by = ? WHERE id = ? AND role = 'traveler'", [status, new Date().toISOString(), reviewerId, userId]);
-  persistDb(db);
+  await run(db, "UPDATE users SET status = ?, approved_at = ?, approved_by = ? WHERE id = ? AND role = 'traveler'", [status, new Date().toISOString(), reviewerId, userId]);
   return getUserById(userId);
 }
 
 export async function promoteUserToWarrior(userId: number, reviewerId: number): Promise<User | null> {
   const db = await getDb();
-  db.run("UPDATE users SET role = 'warrior', reputation = reputation + 20, approved_by = ? WHERE id = ? AND status = 'active'", [reviewerId, userId]);
-  persistDb(db);
+  await run(db, "UPDATE users SET role = 'warrior', reputation = reputation + 20, approved_by = ? WHERE id = ? AND status = 'active'", [reviewerId, userId]);
   return getUserById(userId);
 }
 
 export async function applyWarrior(userId: number, reason: string): Promise<WarriorApplication> {
   const db = await getDb();
-  const existing = queryOne<WarriorApplication>(db, "SELECT id, user_id, '' AS name, '' AS email, reason, status, created_at, reviewed_at FROM warrior_applications WHERE user_id = ? AND status = 'pending'", [userId]);
+  const existing = await queryOne<WarriorApplication>(db, "SELECT id, user_id, '' AS name, '' AS email, reason, status, created_at, reviewed_at FROM warrior_applications WHERE user_id = ? AND status = 'pending'", [userId]);
   if (existing) return existing;
-  db.run("INSERT INTO warrior_applications (user_id, reason, status, created_at) VALUES (?, ?, 'pending', ?)", [userId, reason.trim(), new Date().toISOString()]);
-  const id = scalar<number>(db, "SELECT last_insert_rowid() AS id") || 0;
-  persistDb(db);
+  const { id } = await run(db, "INSERT INTO warrior_applications (user_id, reason, status, created_at) VALUES (?, ?, 'pending', ?)", [userId, reason.trim(), new Date().toISOString()]);
   const app = await getWarriorApplicationById(id);
   if (!app) throw new Error("Gagal membuat aplikasi Warrior.");
   return app;
@@ -1856,9 +947,8 @@ export async function reviewWarriorApplication(id: number, action: "approve" | "
   const app = await getWarriorApplicationById(id);
   if (!app) return null;
   const status: WarriorApplicationStatus = action === "approve" ? "approved" : "rejected";
-  db.run("UPDATE warrior_applications SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?", [status, new Date().toISOString(), reviewerId, id]);
-  if (action === "approve") db.run("UPDATE users SET role = 'warrior', reputation = reputation + 20 WHERE id = ?", [app.user_id]);
-  persistDb(db);
+  await run(db, "UPDATE warrior_applications SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?", [status, new Date().toISOString(), reviewerId, id]);
+  if (action === "approve") await run(db, "UPDATE users SET role = 'warrior', reputation = reputation + 20 WHERE id = ?", [app.user_id]);
   return getWarriorApplicationById(id);
 }
 
@@ -1877,54 +967,46 @@ export async function addFavorite(
   userId = 1,
 ): Promise<FavoriteCity | null> {
   const db = await getDb();
-  const exists = queryOne<FavoriteCity>(
+  const exists = await queryOne<FavoriteCity>(
     db,
     "SELECT id, user_id, city, province, added_at FROM favorite_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)",
     [userId, city],
   );
   if (exists) return null;
-  db.run(
-    "INSERT INTO favorite_cities (user_id, city, province, added_at) VALUES (?, ?, ?, ?)",
+  await run(db, "INSERT INTO favorite_cities (user_id, city, province, added_at) VALUES (?, ?, ?, ?)",
     [userId, city, province, new Date().toISOString()],
   );
-  const favorite = queryOne<FavoriteCity>(
+  const favorite = await queryOne<FavoriteCity>(
     db,
     "SELECT id, user_id, city, province, added_at FROM favorite_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)",
     [userId, city],
   );
-  persistDb(db);
   return favorite;
 }
 
 export async function removeFavorite(city: string, userId = 1): Promise<boolean> {
   const db = await getDb();
-  const before = scalar<number>(db, "SELECT COUNT(*) AS count FROM favorite_cities WHERE user_id = ?", [userId]) || 0;
-  db.run("DELETE FROM favorite_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
-  const after = scalar<number>(db, "SELECT COUNT(*) AS count FROM favorite_cities WHERE user_id = ?", [userId]) || 0;
-  persistDb(db);
+  const before = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM favorite_cities WHERE user_id = ?", [userId])) || 0;
+  await run(db, "DELETE FROM favorite_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
+  const after = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM favorite_cities WHERE user_id = ?", [userId])) || 0;
   return after < before;
 }
 
 export async function addTravelPlan(userId: number, originCity: string, destinationCity: string, departureAt: string, note?: string): Promise<TravelPlan> {
   const db = await getDb();
-  db.run(
-    "INSERT INTO travel_plans (user_id, origin_city, destination_city, departure_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  const { id } = await run(db, "INSERT INTO travel_plans (user_id, origin_city, destination_city, departure_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     [userId, originCity, destinationCity, departureAt, note?.trim() || null, new Date().toISOString()],
   );
-  const id = scalar<number>(db, "SELECT last_insert_rowid() AS id") || 0;
-  persistDb(db);
-  const plan = queryOne<TravelPlan>(db, "SELECT id, user_id, origin_city, destination_city, departure_at, note, created_at FROM travel_plans WHERE id = ?", [id]);
+  const plan = await queryOne<TravelPlan>(db, "SELECT id, user_id, origin_city, destination_city, departure_at, note, created_at FROM travel_plans WHERE id = ?", [id]);
   if (!plan) throw new Error("Gagal membuat rencana perjalanan.");
   return plan;
 }
 
 export async function updateTravelPlan(userId: number, planId: number, originCity: string, destinationCity: string, departureAt: string, note?: string): Promise<TravelPlan | null> {
   const db = await getDb();
-  db.run(
-    "UPDATE travel_plans SET origin_city = ?, destination_city = ?, departure_at = ?, note = ? WHERE user_id = ? AND id = ?",
+  await run(db, "UPDATE travel_plans SET origin_city = ?, destination_city = ?, departure_at = ?, note = ? WHERE user_id = ? AND id = ?",
     [originCity, destinationCity, departureAt, note?.trim() || null, userId, planId],
   );
-  persistDb(db);
   return queryOne<TravelPlan>(db, "SELECT id, user_id, origin_city, destination_city, departure_at, note, created_at FROM travel_plans WHERE user_id = ? AND id = ?", [userId, planId]);
 }
 
@@ -1939,10 +1021,9 @@ export async function getTravelPlans(userId: number): Promise<TravelPlan[]> {
 
 export async function deleteTravelPlan(userId: number, planId: number): Promise<boolean> {
   const db = await getDb();
-  const before = scalar<number>(db, "SELECT COUNT(*) AS count FROM travel_plans WHERE user_id = ?", [userId]) || 0;
-  db.run("DELETE FROM travel_plans WHERE user_id = ? AND id = ?", [userId, planId]);
-  const after = scalar<number>(db, "SELECT COUNT(*) AS count FROM travel_plans WHERE user_id = ?", [userId]) || 0;
-  persistDb(db);
+  const before = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM travel_plans WHERE user_id = ?", [userId])) || 0;
+  await run(db, "DELETE FROM travel_plans WHERE user_id = ? AND id = ?", [userId, planId]);
+  const after = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM travel_plans WHERE user_id = ?", [userId])) || 0;
   return after < before;
 }
 
@@ -1973,9 +1054,7 @@ export async function listWarriorNewsByUser(userId: number, includeDeleted = tru
 
 export async function addWarriorNews(userId: number, city: string, title: string, body: string): Promise<WarriorNews | null> {
   const db = await getDb();
-  db.run("INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", [userId, city.trim(), title.trim(), body.trim(), new Date().toISOString()]);
-  const id = scalar<number>(db, "SELECT last_insert_rowid() AS id") || 0;
-  persistDb(db);
+  const { id } = await run(db, "INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", [userId, city.trim(), title.trim(), body.trim(), new Date().toISOString()]);
   return getWarriorNewsById(id);
 }
 
@@ -1989,8 +1068,7 @@ export async function updateWarriorNews(user: User, id: number, city: string, ti
   const item = await getWarriorNewsById(id);
   if (!item || item.deleted_at) return null;
   if (user.role !== "superadmin" && item.user_id !== user.id) throw new Error("FORBIDDEN");
-  db.run("UPDATE warrior_news SET city = ?, title = ?, body = ? WHERE id = ?", [city.trim(), title.trim(), body.trim(), id]);
-  persistDb(db);
+  await run(db, "UPDATE warrior_news SET city = ?, title = ?, body = ? WHERE id = ?", [city.trim(), title.trim(), body.trim(), id]);
   return getWarriorNewsById(id);
 }
 
@@ -1999,32 +1077,29 @@ export async function deleteWarriorNews(user: User, id: number): Promise<boolean
   const item = await getWarriorNewsById(id);
   if (!item || item.deleted_at) return false;
   if (user.role !== "superadmin" && item.user_id !== user.id) throw new Error("FORBIDDEN");
-  db.run("UPDATE warrior_news SET deleted_at = ? WHERE id = ?", [new Date().toISOString(), id]);
-  persistDb(db);
+  await run(db, "UPDATE warrior_news SET deleted_at = ? WHERE id = ?", [new Date().toISOString(), id]);
   return true;
 }
 
 export async function updateUserProfile(userId: number, name: string, email: string, city: string): Promise<User | null> {
   const db = await getDb();
   const cleanEmail = email.trim().toLowerCase();
-  const duplicate = queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?", [cleanEmail, userId]);
+  const duplicate = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?", [cleanEmail, userId]);
   if (duplicate) throw new Error("Email sudah digunakan akun lain.");
-  db.run("UPDATE users SET name = ?, email = ?, city = ? WHERE id = ?", [name.trim(), cleanEmail, city.trim(), userId]);
-  persistDb(db);
+  await run(db, "UPDATE users SET name = ?, email = ?, city = ? WHERE id = ?", [name.trim(), cleanEmail, city.trim(), userId]);
   return getUserById(userId);
 }
 
 export async function deleteUserByAdmin(userId: number): Promise<User | null> {
   const db = await getDb();
-  db.run("UPDATE users SET status = 'deleted' WHERE id = ? AND role != 'superadmin'", [userId]);
-  db.run("DELETE FROM sessions WHERE user_id = ?", [userId]);
-  persistDb(db);
+  await run(db, "UPDATE users SET status = 'deleted' WHERE id = ? AND role != 'superadmin'", [userId]);
+  await run(db, "DELETE FROM sessions WHERE user_id = ?", [userId]);
   return getUserById(userId);
 }
 
 export async function getWarriorCities(userId: number): Promise<WarriorCity[]> {
   const db = await getDb();
-  const rows = queryAll<WarriorCity>(
+  const rows = await queryAll<WarriorCity>(
     db,
     "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? ORDER BY datetime(added_at) ASC",
     [userId],
@@ -2039,26 +1114,24 @@ export async function getWarriorCities(userId: number): Promise<WarriorCity[]> {
 
 export async function addWarriorCity(userId: number, city: string, province: string): Promise<WarriorCity> {
   const db = await getDb();
-  const count = scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId]) || 0;
-  const exists = queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
+  const count = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId])) || 0;
+  const exists = await queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
   if (exists) return exists;
   if (count >= 3) throw new Error("Road Warrior maksimal memiliki 3 kota tugas.");
-  db.run("INSERT INTO warrior_cities (user_id, city, province, added_at) VALUES (?, ?, ?, ?)", [userId, city.trim(), province.trim() || "Indonesia", new Date().toISOString()]);
-  if (count === 0) db.run("UPDATE users SET city = ? WHERE id = ?", [city.trim(), userId]);
-  persistDb(db);
-  const row = queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
+  await run(db, "INSERT INTO warrior_cities (user_id, city, province, added_at) VALUES (?, ?, ?, ?)", [userId, city.trim(), province.trim() || "Indonesia", new Date().toISOString()]);
+  if (count === 0) await run(db, "UPDATE users SET city = ? WHERE id = ?", [city.trim(), userId]);
+  const row = await queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city]);
   if (!row) throw new Error("Gagal menyimpan kota tugas.");
   return row;
 }
 
 export async function removeWarriorCity(userId: number, city: string): Promise<boolean> {
   const db = await getDb();
-  const before = scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId]) || 0;
-  db.run("DELETE FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city.trim()]);
-  const after = scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId]) || 0;
-  const first = queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? ORDER BY datetime(added_at) ASC LIMIT 1", [userId]);
-  if (first) db.run("UPDATE users SET city = ? WHERE id = ?", [first.city, userId]);
-  persistDb(db);
+  const before = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId])) || 0;
+  await run(db, "DELETE FROM warrior_cities WHERE user_id = ? AND LOWER(city) = LOWER(?)", [userId, city.trim()]);
+  const after = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_cities WHERE user_id = ?", [userId])) || 0;
+  const first = await queryOne<WarriorCity>(db, "SELECT id, user_id, city, province, added_at FROM warrior_cities WHERE user_id = ? ORDER BY datetime(added_at) ASC LIMIT 1", [userId]);
+  if (first) await run(db, "UPDATE users SET city = ? WHERE id = ?", [first.city, userId]);
   return after < before;
 }
 
@@ -2079,7 +1152,7 @@ export async function getUserProfileBundle(userId: number) {
   const travelPlans = await getTravelPlans(userId);
   const warriorNews = await listWarriorNewsByUser(userId);
   const warriorCities = await getWarriorCities(userId);
-  const warriorApplications = queryAll<WarriorApplication>(
+  const warriorApplications = await queryAll<WarriorApplication>(
     db,
     "SELECT a.id, a.user_id, u.name, u.email, a.reason, a.status, a.created_at, a.reviewed_at FROM warrior_applications a JOIN users u ON u.id = a.user_id WHERE a.user_id = ? ORDER BY datetime(a.created_at) DESC",
     [userId],
@@ -2106,8 +1179,7 @@ export async function updateUserCity(userId: number, newCity: string): Promise<{
       return { success: false, error: `Kota domisili hanya bisa diubah 1 kali per 30 hari. Coba lagi dalam ${daysLeft} hari.` };
     }
   }
-  db.run("UPDATE users SET city = ?, city_changed_at = ? WHERE id = ?", [newCity, new Date().toISOString(), userId]);
-  persistDb(db);
+  await run(db, "UPDATE users SET city = ?, city_changed_at = ? WHERE id = ?", [newCity, new Date().toISOString(), userId]);
   return { success: true };
 }
 
@@ -2119,16 +1191,13 @@ export async function assignWarriorRole(userId: number, adminId: number): Promis
   if (user.role === "warrior") return { success: false, error: "Pengguna sudah berstatus Road Warrior." };
   if (user.role === "superadmin") return { success: false, error: "Tidak dapat mengubah role Superadmin." };
   if (user.status !== "active") return { success: false, error: "Akun harus aktif sebelum dapat diassign sebagai Road Warrior." };
-  db.run(
-    "UPDATE users SET role = 'warrior', reputation = reputation + 20 WHERE id = ?",
+  await run(db, "UPDATE users SET role = 'warrior', reputation = reputation + 20 WHERE id = ?",
     [userId]
   );
   // Auto-close any pending warrior application
-  db.run(
-    "UPDATE warrior_applications SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE user_id = ? AND status = 'pending'",
+  await run(db, "UPDATE warrior_applications SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE user_id = ? AND status = 'pending'",
     [new Date().toISOString(), adminId, userId]
   );
-  persistDb(db);
   const updated = await getUserById(userId);
   return { success: true, user: updated ?? undefined };
 }

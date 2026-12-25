@@ -216,6 +216,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     console.error("Weather fetch error:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return NextResponse.json({ error: "Data cuaca sedang tidak bisa dimuat. Coba lagi sebentar lagi." }, { status: 502 });
   }
 }
