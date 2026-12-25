@@ -16,11 +16,11 @@ export default function WeatherHero({ city, province, weather, scene, loading, s
           <div className="flex shrink-0 gap-2">{actions}</div>
         </div>
         <div className="mt-6 md:mt-8">
-          <h1 className="text-2xl font-extrabold md:text-3xl">{city}</h1>
+          <h1 className="text-3xl leading-none md:text-4xl">{city}</h1>
           <p className={dark ? "text-white/85" : "text-ink-2"}>{province || "Indonesia"}</p>
           {weather ? (
             <div className="mt-2 flex items-end gap-4">
-              <span className="text-7xl leading-none font-extrabold tracking-tighter tabular-nums md:text-8xl">{weather.temperature}°</span>
+              <span className="font-display text-[5.25rem] leading-[0.85] md:text-8xl">{weather.temperature}°</span>
               <p className="pb-1.5 leading-snug"><b className="block text-lg">{weather.description}</b>Terasa {weather.feelsLike}°</p>
             </div>
           ) : (

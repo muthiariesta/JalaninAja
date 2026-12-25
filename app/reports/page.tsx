@@ -20,7 +20,7 @@ function Verification({ user }: { user: User }) {
   const reports = (data || []).filter((report) => `${report.location} ${report.district || ""}`.toLowerCase().includes(area.trim().toLowerCase()));
   return (
     <>
-      <PageHeader title={`Verifikasi laporan ${city}`} description="Kamu hanya bisa memutuskan laporan di kota tugasmu." scene="berawan" />
+      <PageHeader tint="sky" art={["papan", "centang", "silang"]} title={`Verifikasi laporan ${city}`} description="Kamu hanya bisa memutuskan laporan di kota tugasmu." />
       <Sheet>
         <Input aria-label="Cari jalan atau daerah" value={area} onChange={(event) => setArea(event.target.value)} placeholder="Cari jalan atau daerah" className="max-w-md rounded-full px-5" />
         {loading ? <Skeleton className="h-96" /> : <ModerationQueue title={`${reports.length} laporan`} reports={reports} byType onChanged={(message) => { notice.ok(message); void reload(); }} onError={notice.fail} />}

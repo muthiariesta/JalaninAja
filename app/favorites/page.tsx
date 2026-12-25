@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { MapPin, Trash2 } from "lucide-react";
+import { MapPin, Trash2 } from "@/components/ui/icons";
 import PageHeader, { Sheet } from "@/components/layout/PageHeader";
 import RoleGate from "@/components/layout/RoleGate";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -22,7 +22,7 @@ function Favorites() {
   };
   return (
     <>
-      <PageHeader title="Kota favorit" description="Kota yang paling sering kamu cek." />
+      <PageHeader tint="sun" art={["bintang", "rumah", "pin"]} title="Kota favorit" description="Kota yang paling sering kamu cek." />
       <Sheet>
         <Card className="mx-auto max-w-3xl">
           {loading ? <Skeleton className="h-48" /> : data?.length ? (

@@ -38,17 +38,17 @@ function Travelers() {
   const users = useMemo(() => data || [], [data]);
   const list = useMemo(() => {
     const keyword = filter.search.trim().toLowerCase();
-    return users.filter((user) => (filter.status === "all" || user.status === filter.status) && `${user.name} ${user.email} ${user.city}`.toLowerCase().includes(keyword)).sort(SORT[filter.sort]);
+    return users.filter((user) => (filter.status === "all" || user.status === filter.status) && `${user.name} ${user.username} ${user.email} ${user.city}`.toLowerCase().includes(keyword)).sort(SORT[filter.sort]);
   }, [users, filter]);
   const change = (patch: Partial<typeof filter>) => { setFilter({ ...filter, ...patch }); setPage(1); };
 
   if (loading) return <PageSkeleton />;
   return (
     <>
-      <PageHeader title="Traveler" description="Setujui pendaftar baru dan kelola akses akun." />
+      <PageHeader tint="coral" art={["orang", "centang", "pintu"]} title="Traveler" description="Setujui pendaftar baru dan kelola akses akun." />
       <Sheet>
-        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Card>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Card tint="coral" art="orang" title="Daftar Traveler">
             <div className="mb-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_11rem_13rem]">
               <Field label="Cari"><Input type="search" value={filter.search} onChange={(event) => change({ search: event.target.value })} placeholder="Nama, email, atau kota" /></Field>
               <Field label="Status"><Select value={filter.status} onChange={(event) => change({ status: event.target.value as UserStatus | "all" })}><option value="all">Semua</option>{STATUSES.map((status) => <option key={status} value={status}>{USER_STATUS[status].label}</option>)}</Select></Field>
@@ -57,7 +57,7 @@ function Travelers() {
             {list.length ? (
               <ul className="divide-y divide-line">
                 {pageOf(list, page, SIZE).map((user) => (
-                  <PersonRow key={user.id} name={user.name} badge={<Badge tone={USER_STATUS[user.status].tone}>{USER_STATUS[user.status].label}</Badge>} meta={<>{user.email}<br />{user.city || "Kota belum diisi"}, {user.reputation} poin, daftar {formatDate(user.created_at)}</>}>
+                  <PersonRow key={user.id} name={user.name} avatar={user.avatar} badge={<Badge tone={USER_STATUS[user.status].tone}>{USER_STATUS[user.status].label}</Badge>} meta={<>@{user.username}, {user.email}<br />{user.city || "Kota belum diisi"}, {user.reputation} poin, daftar {formatDate(user.created_at)}</>}>
                     {user.status === "pending" ? review.review("/api/admin/users", user.id, user.name) : user.status === "active" ? <Button variant="danger-soft" onClick={() => review.revoke(user.id, user.name)}>Cabut akses</Button> : null}
                   </PersonRow>
                 ))}
@@ -65,9 +65,9 @@ function Travelers() {
             ) : <EmptyState art="peta" title="Tidak ada yang cocok" action={<Button variant="soft" onClick={() => change({ search: "", status: "all" })}>Hapus filter</Button>}>Coba kata kunci atau status lain.</EmptyState>}
             <Pager page={page} total={list.length} size={SIZE} onChange={setPage} />
           </Card>
-          <div className="grid gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-1">
-            <Card title="Status akun"><BarList items={STATUSES.map((status) => ({ label: USER_STATUS[status].label, value: users.filter((user) => user.status === status).length }))} /></Card>
-            <Card title="Kota domisili"><BarList items={countBy(users, (user) => user.city || "Belum diisi").slice(0, 6)} /></Card>
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-1">
+            <Card tint="lilac" title="Status akun"><BarList items={STATUSES.map((status) => ({ label: USER_STATUS[status].label, value: users.filter((user) => user.status === status).length }))} /></Card>
+            <Card tint="mint" art="rumah" title="Domisili"><BarList items={countBy(users, (user) => user.city || "Belum diisi").slice(0, 6)} /></Card>
           </div>
         </div>
       </Sheet>

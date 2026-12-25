@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Award, FileText, UserPlus } from "lucide-react";
 import PersonRow from "@/components/admin/PersonRow";
 import { useReview } from "@/components/admin/useReview";
 import PageHeader, { Sheet } from "@/components/layout/PageHeader";
@@ -60,30 +59,30 @@ function Warriors() {
 
   return (
     <>
-      <PageHeader title="Road Warrior" description="Relawan yang memeriksa laporan di kotanya masing-masing." />
+      <PageHeader tint="sun" art={["helm", "perisai", "piala"]} title="Road Warrior" description="Relawan yang memeriksa laporan di kotanya masing-masing." />
       <Sheet>
         <StatRow stats={[
-          { label: "Road Warrior aktif", value: warriors.length, icon: <Award size={20} />, tone: "yellow" },
-          { label: "Pengajuan menunggu", value: waiting.length, icon: <UserPlus size={20} /> },
-          { label: "Laporan mereka", value: warriors.reduce((sum, user) => sum + user.reports, 0), icon: <FileText size={20} />, tone: "green" },
+          { label: "Road Warrior aktif", value: warriors.length, art: "helm", tint: "sky" },
+          { label: "Pengajuan menunggu", value: waiting.length, art: "orang", tint: "coral" },
+          { label: "Laporan mereka", value: warriors.reduce((sum, user) => sum + user.reports, 0), art: "papan", tint: "mint" },
         ]} />
-        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0 space-y-5 md:space-y-6">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-8">
             {waiting.length ? (
-              <Card title="Pengajuan baru">
+              <Card tint="coral" art="orang" title="Pengajuan baru">
                 <ul className="divide-y divide-line">{waiting.map((item) => <PersonRow key={item.id} name={item.name} meta={item.email} note={item.reason}>{review.review("/api/admin/warrior-applications", item.id, item.name)}</PersonRow>)}</ul>
               </Card>
             ) : null}
-            <Card title="Daftar Road Warrior" action={<Select aria-label="Urutkan" value={sort} onChange={(event) => { setSort(event.target.value as keyof typeof SORT); setPage(1); }} className="w-52"><option value="reputation">Reputasi tertinggi</option><option value="reports">Laporan terbanyak</option><option value="name">Nama A sampai Z</option></Select>}>
+            <Card tint="sun" art="helm" title="Daftar Road Warrior" action={<Select aria-label="Urutkan" value={sort} onChange={(event) => { setSort(event.target.value as keyof typeof SORT); setPage(1); }} className="w-52"><option value="reputation">Reputasi tertinggi</option><option value="reports">Laporan terbanyak</option><option value="name">Nama A sampai Z</option></Select>}>
               {warriors.length ? (
                 <ul className="divide-y divide-line">
-                  {pageOf(warriors, page, SIZE).map((user) => <PersonRow key={user.id} name={user.name} meta={<>{user.email}<br />{user.city || "Kota belum diisi"}, {user.reputation} poin, {user.reports} laporan, sejak {formatDate(user.created_at)}</>}><Button variant="danger-soft" onClick={() => review.revoke(user.id, user.name)}>Cabut akses</Button></PersonRow>)}
+                  {pageOf(warriors, page, SIZE).map((user) => <PersonRow key={user.id} name={user.name} avatar={user.avatar} meta={<>@{user.username}, {user.email}<br />{user.city || "Kota belum diisi"}, {user.reputation} poin, {user.reports} laporan, sejak {formatDate(user.created_at)}</>}><Button variant="danger-soft" onClick={() => review.revoke(user.id, user.name)}>Cabut akses</Button></PersonRow>)}
                 </ul>
               ) : <EmptyState art="warrior" title="Belum ada Road Warrior">Setujui pengajuan atau angkat Traveler yang sudah aktif.</EmptyState>}
               <Pager page={page} total={warriors.length} size={SIZE} onChange={setPage} />
             </Card>
           </div>
-          <Card title="Angkat Traveler" description="Jadikan Traveler aktif sebagai Road Warrior tanpa menunggu pengajuan.">
+          <Card tint="lilac" art="piala" title="Angkat Traveler" description="Jadikan Traveler aktif sebagai Road Warrior tanpa menunggu pengajuan.">
             {travelers.length ? (
               <div className="space-y-4">
                 <Field label="Traveler"><Select value={candidate} onChange={(event) => setCandidate(event.target.value)}><option value="">Pilih nama</option>{travelers.map((user) => <option key={user.id} value={user.id}>{user.name}, {user.city || "tanpa kota"} ({user.reputation} poin)</option>)}</Select></Field>

@@ -39,6 +39,8 @@ export default function TrendCard({ city }: { city: string }) {
 
   return (
     <Card
+      tint="coral"
+      art="bus"
       title="48 jam terakhir"
       description={mode === "reports" ? "Jumlah laporan macet terverifikasi per empat jam." : "Rata-rata AQI per empat jam. Di atas 100 berarti buruk."}
       action={<Chips label="Data yang ditampilkan" value={mode} onChange={setMode} options={[{ value: "reports", label: "Macet" }, { value: "aqi", label: "Udara" }]} />}

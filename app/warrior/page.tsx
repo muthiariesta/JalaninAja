@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Clock3, Plus, ShieldCheck, ShieldX } from "lucide-react";
+import { Plus } from "@/components/ui/icons";
 import { NewsForm } from "@/components/account/NewsManager";
 import PageHeader, { Sheet } from "@/components/layout/PageHeader";
 import RoleGate from "@/components/layout/RoleGate";
@@ -28,16 +28,16 @@ function Posko({ user }: { user: User }) {
 
   return (
     <>
-      <PageHeader title={`Posko ${city}`} description="Periksa laporan warga dan kabari kondisi terbaru di lapangan." scene="berawan" action={<Button onClick={() => setReporting(true)} icon={<Plus size={18} />}>Buat laporan</Button>} />
+      <PageHeader tint="mint" art={["perisai", "toa", "helm"]} title={`Posko ${city}`} description="Periksa laporan warga dan kabari kondisi terbaru di lapangan." action={<Button onClick={() => setReporting(true)} icon={<Plus size={18} />}>Buat laporan</Button>} />
       <Sheet>
         <StatRow stats={[
-          { label: "Menunggu diperiksa", value: count("pending"), icon: <Clock3 size={20} />, tone: "yellow" },
-          { label: "Terverifikasi", value: count("verified"), icon: <ShieldCheck size={20} />, tone: "green" },
-          { label: "Ditolak", value: count("rejected"), icon: <ShieldX size={20} />, tone: "red" },
+          { label: "Menunggu diperiksa", value: count("pending"), art: "jam", tint: "sun" },
+          { label: "Terverifikasi", value: count("verified"), art: "centang", tint: "mint" },
+          { label: "Ditolak", value: count("rejected"), art: "silang", tint: "coral" },
         ]} />
-        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
           {loading ? <Skeleton className="h-96" /> : <ModerationQueue title="Perlu diperiksa" description="Cocokkan foto dan titiknya sebelum memutuskan." reports={reports} onChanged={done} onError={notice.fail} />}
-          <Card title="Tulis kabar lapangan" description={`Tampil di Pantau Kota ${city} dan ikut menurunkan skor perjalanan.`}><NewsForm city={city} onSaved={notice.ok} /></Card>
+          <Card tint="lilac" art="toa" title="Tulis kabar" description={`Tampil di Pantau Kota ${city} dan ikut menurunkan skor perjalanan.`}><NewsForm city={city} onSaved={notice.ok} /></Card>
         </div>
       </Sheet>
       <ReportDialog open={reporting} onClose={() => setReporting(false)} city={city} onSent={done} />

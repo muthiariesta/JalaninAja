@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Award, Clock3, ShieldCheck, ShieldX, Users } from "lucide-react";
 import PersonRow from "@/components/admin/PersonRow";
 import { useReview } from "@/components/admin/useReview";
 import BarList from "@/components/charts/BarList";
@@ -67,33 +66,33 @@ function Admin() {
 
   return (
     <>
-      <PageHeader title="Ringkasan JalaninAja" description="Akun, relawan, dan laporan dari semua kota." action={<ButtonLink href="/map">Buka peta</ButtonLink>} />
+      <PageHeader tint="sky" art={["papan", "orang", "peta"]} title="Ringkasan JalaninAja" description="Akun, relawan, dan laporan dari semua kota." action={<ButtonLink href="/map">Buka peta</ButtonLink>} />
       <Sheet>
         <StatRow stats={[
-          { label: "Akun aktif", value: active.length, icon: <Users size={20} /> },
-          { label: "Road Warrior", value: warriors.length, icon: <Award size={20} />, tone: "yellow" },
-          { label: "Laporan menunggu", value: count("pending"), icon: <Clock3 size={20} />, tone: "yellow" },
-          { label: "Terverifikasi", value: count("verified"), icon: <ShieldCheck size={20} />, tone: "green" },
-          { label: "Ditolak", value: count("rejected"), icon: <ShieldX size={20} />, tone: "red" },
+          { label: "Akun aktif", value: active.length, art: "orang", tint: "sky" },
+          { label: "Road Warrior", value: warriors.length, art: "helm", tint: "lilac" },
+          { label: "Laporan menunggu", value: count("pending"), art: "jam", tint: "sun" },
+          { label: "Terverifikasi", value: count("verified"), art: "centang", tint: "mint" },
+          { label: "Ditolak", value: count("rejected"), art: "silang", tint: "coral" },
         ]} />
         {waiting.length ? (
-          <Card title={`${waiting.length} pendaftar menunggu persetujuan`} action={<Link href="/admin/users" className="flex min-h-11 items-center text-sm font-semibold text-brand-deep hover:underline">Semua Traveler</Link>}>
+          <Card tint="sun" art="orang" title={`${waiting.length} pendaftar baru`} description="Mereka baru bisa masuk setelah disetujui." action={<Link href="/admin/users" className="flex min-h-11 items-center text-sm font-semibold text-brand-deep hover:underline">Semua Traveler</Link>}>
             <ul className="divide-y divide-line">
-              {waiting.slice(0, 5).map((user) => <PersonRow key={user.id} name={user.name} meta={`${user.email}, ${user.city || "kota belum diisi"}, daftar ${formatDate(user.created_at)}`}>{review.review("/api/admin/users", user.id, user.name)}</PersonRow>)}
+              {waiting.slice(0, 5).map((user) => <PersonRow key={user.id} name={user.name} avatar={user.avatar} meta={`@${user.username}, ${user.city || "kota belum diisi"}, daftar ${formatDate(user.created_at)}`}>{review.review("/api/admin/users", user.id, user.name)}</PersonRow>)}
             </ul>
           </Card>
         ) : null}
-        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Card title="Laporan masuk 7 hari terakhir"><ColumnChart data={insight.week} unit="laporan" caption="Laporan per hari" /></Card>
-          <Card title="Kota paling banyak laporan"><BarList items={insight.topCities} empty="Belum ada laporan." /></Card>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Card tint="coral" art="kalender" title="Laporan 7 hari terakhir"><ColumnChart data={insight.week} unit="laporan" caption="Laporan per hari" /></Card>
+          <Card tint="mint" art="pin" title="Kota teramai"><BarList items={insight.topCities} empty="Belum ada laporan." /></Card>
         </div>
-        <Card title="Laporan per kota per hari" description="Tujuh hari sampai tanggal yang dipilih." action={<Input type="date" aria-label="Sampai tanggal" value={heatmapEnd} max={toDateInput(new Date())} onChange={(event) => event.target.value && setHeatmapEnd(event.target.value)} className="w-44" />}>
+        <Card tint="sky" art="peta" title="Laporan per kota" description="Tujuh hari sampai tanggal yang dipilih." action={<Input type="date" aria-label="Sampai tanggal" value={heatmapEnd} max={toDateInput(new Date())} onChange={(event) => event.target.value && setHeatmapEnd(event.target.value)} className="w-44" />}>
           <Heatmap {...insight.heatmap} />
         </Card>
-        <div className="grid items-start gap-5 md:grid-cols-3 md:gap-6">
-          <Card title="Peran akun aktif"><BarList items={[{ label: "Traveler", value: active.filter((user) => user.role === "traveler").length }, { label: "Road Warrior", value: warriors.length }, { label: "Superadmin", value: active.filter((user) => user.role === "superadmin").length }]} /></Card>
-          <Card title="Domisili pengguna"><BarList items={countBy(active, (user) => user.city || "Belum diisi").slice(0, 5)} /></Card>
-          <Card title="Road Warrior teraktif"><BarList empty="Belum ada laporan dari Road Warrior." items={warriors.map((user) => ({ label: user.name, value: reports.filter((report) => report.user_id === user.id).length, detail: `${user.reputation} poin` })).sort((a, b) => b.value - a.value).slice(0, 5)} /></Card>
+        <div className="grid items-start gap-8 md:grid-cols-3">
+          <Card tint="lilac" title="Peran"><BarList items={[{ label: "Traveler", value: active.filter((user) => user.role === "traveler").length }, { label: "Road Warrior", value: warriors.length }, { label: "Superadmin", value: active.filter((user) => user.role === "superadmin").length }]} /></Card>
+          <Card tint="sun" title="Domisili"><BarList items={countBy(active, (user) => user.city || "Belum diisi").slice(0, 5)} /></Card>
+          <Card tint="mint" title="Teraktif"><BarList empty="Belum ada laporan dari Road Warrior." items={warriors.map((user) => ({ label: user.name, value: reports.filter((report) => report.user_id === user.id).length, detail: `${user.reputation} poin` })).sort((a, b) => b.value - a.value).slice(0, 5)} /></Card>
         </div>
       </Sheet>
       {review.view}

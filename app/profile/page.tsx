@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { FileText, LogOut, ShieldCheck, Trophy } from "lucide-react";
+import { LogOut } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 import AccountCard from "@/components/account/AccountCard";
 import NewsManager from "@/components/account/NewsManager";
@@ -57,15 +57,15 @@ function ProfileView() {
 
   return (
     <>
-      <PageHeader title={user.name} description={`${ROLE_LABEL[user.role]}${user.city ? ` di ${user.city}` : ""}`} scene="berawan" action={<Button variant="outline" onClick={logout} icon={<LogOut size={17} />}>Keluar</Button>} />
+      <PageHeader tint="lilac" art={["helm", "piala", "bintang"]} title={user.name} description={`@${user.username}, ${ROLE_LABEL[user.role]}${user.city ? ` di ${user.city}` : ""}`} action={<Button variant="outline" onClick={logout} icon={<LogOut size={17} />}>Keluar</Button>} />
       <Sheet>
         <StatRow stats={[
-          { label: "Laporan dikirim", value: stats.reports, icon: <FileText size={20} /> },
-          { label: "Lolos verifikasi", value: stats.verifiedReports, icon: <ShieldCheck size={20} />, tone: "green" },
-          { label: "Poin reputasi", value: stats.reputation, icon: <Trophy size={20} />, tone: "yellow" },
+          { label: "Laporan dikirim", value: stats.reports, art: "papan", tint: "sky" },
+          { label: "Lolos verifikasi", value: stats.verifiedReports, art: "centang", tint: "mint" },
+          { label: "Poin reputasi", value: stats.reputation, art: "piala", tint: "sun" },
         ]} />
-        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <div className="space-y-5 md:space-y-6">
+        <div className="grid items-start gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div className="space-y-8">
             <AccountCard key={user.name + user.city} user={user} onSaved={() => done("Profil diperbarui.")} />
             {user.role === "traveler" ? (
               <div id="ajukan" className="scroll-mt-20">
@@ -83,9 +83,9 @@ function ProfileView() {
             ) : null}
           </div>
           {user.role === "warrior" ? (
-            <Card title="Kabar yang kamu terbitkan"><NewsManager news={data.warriorNews || []} onChanged={done} onError={notice.fail} /></Card>
+            <Card tint="lilac" art="toa" title="Kabar yang kamu terbitkan"><NewsManager news={data.warriorNews || []} onChanged={done} onError={notice.fail} /></Card>
           ) : user.role === "traveler" ? (
-            <Card title="Laporan kamu" description="Laporan yang masih menunggu bisa diedit atau dihapus.">
+            <Card tint="sun" art="pin" title="Laporan kamu" description="Laporan yang masih menunggu bisa diedit atau dihapus.">
               <Chips label="Status laporan" value={filter} onChange={setFilter} options={STATUS_FILTERS} className="mb-5" />
               <ReportFeed
                 reports={data.reports.filter((report) => filter === "all" || report.status === filter)}
