@@ -5,13 +5,13 @@ import { checkLoginRateLimit, recordFailedLogin, resetLoginAttempts } from "@/li
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  let email = "";
+  let login = "";
   try {
     const body = await request.json();
-    email = String(body.email || "").trim();
+    login = String(body.username || body.email || "").trim();
     const password = String(body.password || "");
 
-    const { allowed, remainingMs } = checkLoginRateLimit(email);
+    const { allowed, remainingMs } = checkLoginRateLimit(login);
     if (!allowed) {
       const hours = Math.ceil((remainingMs || 0) / 3600000);
       return NextResponse.json(
@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await loginUser(email, password);
-    resetLoginAttempts(email);
+    const result = await loginUser(login, password);
+    resetLoginAttempts(login);
 
     const response = NextResponse.json({ success: true, ...result });
     response.cookies.set("jalaninaja_token", result.token, {
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       console.error("Login gagal karena database:", error);
       return NextResponse.json({ error: "Server sedang bermasalah. Coba lagi sebentar lagi." }, { status: 500 });
     }
-    if (email) recordFailedLogin(email);
+    if (login) recordFailedLogin(login);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Gagal masuk." },
       { status: 401 }

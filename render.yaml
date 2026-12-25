@@ -10,9 +10,9 @@ services:
         sync: false
       - key: DATABASE_AUTH_TOKEN
         sync: false
-      - key: SUPERADMIN_EMAIL
-        sync: false
+      - key: SUPERADMIN_USERNAME
+        value: admin
       - key: SUPERADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: SEED_DEMO
         value: "true"

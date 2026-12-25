@@ -24,10 +24,11 @@ export async function PATCH(request: NextRequest) {
     const email = String(body.email || "").trim();
     const city = String(body.city || "").trim();
     const matchedCity = findCity(city);
+    const avatar = Number(body.avatar);
     if (name.length < 2) return NextResponse.json({ error: "Nama minimal 2 karakter." }, { status: 400 });
     if (!email.includes("@")) return NextResponse.json({ error: "Email tidak valid." }, { status: 400 });
     if (!matchedCity) return NextResponse.json({ error: "Pilih kota dari daftar yang tersedia." }, { status: 400 });
-    const updated = await updateUserProfile(user.id, name, email, matchedCity.name);
+    const updated = await updateUserProfile(user.id, name, email, matchedCity.name, avatar >= 1 && avatar <= 6 ? Math.round(avatar) : user.avatar);
     return NextResponse.json({ success: true, data: updated, message: "Data profil berhasil diperbarui." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Gagal memperbarui profil." }, { status: 400 });

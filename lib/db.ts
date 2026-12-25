@@ -2,6 +2,7 @@ import crypto from "crypto";
 import type { Client } from "@libsql/client";
 import { getClient, queryAll, queryOne, run, runBatch, scalar } from "@/lib/db-client";
 import { SEED_REPORTS } from "@/lib/seed-reports";
+import { coreAccounts, demoEnabled } from "@/lib/accounts";
 
 export type ReportType =
   | "macet"
@@ -17,6 +18,8 @@ export type WarriorApplicationStatus = "pending" | "approved" | "rejected";
 
 export interface User {
   id: number;
+  username: string;
+  avatar: number;
   name: string;
   email: string;
   city: string | null;
@@ -102,6 +105,7 @@ export interface WarriorNews {
   created_at: string;
   deleted_at?: string | null;
   author_name?: string | null;
+  author_avatar?: number | null;
 }
 
 export interface NewReportInput {
@@ -120,7 +124,6 @@ export interface NewReportInput {
   userRole?: UserRole | null;
 }
 
-const SEED_DEMO = process.env.SEED_DEMO !== "false";
 
 // Disimpan di globalThis karena Next bisa memuat modul ini lebih dari sekali dalam satu proses.
 const shared = globalThis as typeof globalThis & { jalaninajaDb?: Promise<Client> };
@@ -130,11 +133,13 @@ function getDb(): Promise<Client> {
     const ready = (async () => {
       const db = getClient();
       await initializeSchema(db);
-      await ensureSuperadmin(db);
-      if (SEED_DEMO) {
+      await syncCoreAccounts(db);
+      if (demoEnabled()) {
         await seedUsers(db);
         await seedReports(db);
+        await refreshDemo(db);
       }
+      await backfillUsernames(db);
       await normalizeVerifiedReportValidation(db);
       return db;
     })();
@@ -176,7 +181,7 @@ function verifyPassword(password: string, storedHash: string): boolean {
 
 function publicUserColumns(prefix = "") {
   const p = prefix ? `${prefix}.` : "";
-  return `${p}id, ${p}name, ${p}email, ${p}city, ${p}role, ${p}status, ${p}reputation, ${p}created_at, ${p}approved_at, ${p}city_changed_at`;
+  return `${p}id, ${p}username, ${p}avatar, ${p}name, ${p}email, ${p}city, ${p}role, ${p}status, ${p}reputation, ${p}created_at, ${p}approved_at, ${p}city_changed_at`;
 }
 
 function reportSelectSql(where = "", order = "ORDER BY datetime(r.reported_at) DESC") {
@@ -314,6 +319,9 @@ async function initializeSchema(db: Client) {
   await addColumnIfMissing(db, "warrior_news", "deleted_at", "TEXT");
   await addColumnIfMissing(db, "report_votes", "user_id", "INTEGER");
   await addColumnIfMissing(db, "users", "city_changed_at", "TEXT");
+  await addColumnIfMissing(db, "users", "username", "TEXT");
+  await addColumnIfMissing(db, "users", "avatar", "INTEGER NOT NULL DEFAULT 6");
+  await run(db, "CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (username)");
 
   const favoriteColumns = await tableColumns(db, "favorite_cities");
   if (await hasTable(db, "favorite_cities") && !favoriteColumns.includes("user_id")) {
@@ -343,47 +351,71 @@ async function initializeSchema(db: Client) {
 
 }
 
-/** Akun admin pertama untuk server publik, dibuat dari env dan bukan dari kata sandi demo. */
-async function ensureSuperadmin(db: Client) {
-  const email = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
-  const password = process.env.SUPERADMIN_PASSWORD;
-  if (!email || !password) return;
-  const existing = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = ?", [email]);
-  if (existing) return;
+/** Membuat akun bawaan dan menyamakan kata sandinya dengan env. */
+async function syncCoreAccounts(db: Client) {
   const now = new Date().toISOString();
-  await run(
-    db,
-    "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES ('Superadmin', ?, 'Jakarta', ?, 'superadmin', 'active', 100, ?, ?)",
-    [email, createPasswordHash(password), now, now],
-  );
+  for (const account of coreAccounts()) {
+    const existing = await queryOne<{ id: number; username: string | null; password_hash: string }>(db, "SELECT id, username, password_hash FROM users WHERE LOWER(email) = ?", [account.email]);
+    if (!existing) {
+      await run(
+        db,
+        "INSERT INTO users (username, avatar, name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)",
+        [account.username, account.avatar, account.name, account.email, account.city, createPasswordHash(account.password), account.role, account.reputation, now, now],
+      );
+      continue;
+    }
+    if (existing.username !== account.username) await run(db, "UPDATE users SET username = ?, avatar = ? WHERE id = ?", [account.username, account.avatar, existing.id]);
+    if (!verifyPassword(account.password, existing.password_hash)) await run(db, "UPDATE users SET password_hash = ? WHERE id = ?", [createPasswordHash(account.password), existing.id]);
+  }
+}
+
+/** Akun dari versi lama belum punya username: ambil dari bagian depan emailnya. */
+async function backfillUsernames(db: Client) {
+  const rows = await queryAll<{ id: number; email: string }>(db, "SELECT id, email FROM users WHERE username IS NULL OR username = ''");
+  for (const { id, email } of rows) {
+    const base = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 16).padEnd(3, "0");
+    const taken = await queryOne(db, "SELECT id FROM users WHERE username = ?", [base]);
+    await run(db, "UPDATE users SET username = ? WHERE id = ?", [taken ? `${base}${id}` : base, id]);
+  }
+}
+
+/** Laporan dan kabar demo digeser ke waktu sekarang kalau sudah basi, supaya demonya tidak kosong. Data buatan pengguna tidak disentuh. */
+async function refreshDemo(db: Client) {
+  const DAY = 24 * 60 * 60 * 1000;
+  const seeds = new Set(SEED_REPORTS.map((report) => `${report.city}|${report.location}|${report.description}`));
+  const rows = (await queryAll<{ id: number; city: string; location: string; description: string; reported_at: string; moderated_at: string | null }>(db, "SELECT id, city, location, description, reported_at, moderated_at FROM reports WHERE source = 'community'"))
+    .filter((row) => seeds.has(`${row.city}|${row.location}|${row.description}`));
+  if (!rows.length) return;
+  const newest = Math.max(...rows.map((row) => new Date(row.reported_at).getTime()));
+  const shift = Date.now() - 12 * 60 * 1000 - newest;
+  if (shift < DAY) return;
+  const move = (value: string) => new Date(new Date(value).getTime() + shift).toISOString();
+  await runBatch(db, rows.map((row) => ({ sql: "UPDATE reports SET reported_at = ?, moderated_at = ? WHERE id = ?", params: [move(row.reported_at), row.moderated_at && move(row.moderated_at), row.id] })));
+  await runBatch(db, DEMO_NEWS.map(([city, title, , hoursAgo]) => ({ sql: "UPDATE warrior_news SET created_at = ? WHERE city = ? AND title = ?", params: [new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString(), city, title] })));
 }
 
 async function seedUsers(db: Client) {
   const now = new Date().toISOString();
   const seeds = [
-    { name: "Superadmin JalaninAja", email: "superadmin@jalaninaja.local", password: "admin123", role: "superadmin" as UserRole, status: "active" as UserStatus, reputation: 100, city: "Jakarta" },
-    { name: "Raka Warrior", email: "warrior@jalaninaja.local", password: "warrior123", role: "warrior" as UserRole, status: "active" as UserStatus, reputation: 72, city: "Bandung" },
-    { name: "Traveler Demo", email: "traveler@jalaninaja.local", password: "traveler123", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 24, city: "Bandung" },
-    { name: "Nadia Pratama", email: "nadia@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 34, city: "Jakarta" },
-    { name: "Bima Setiawan", email: "bima@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "pending" as UserStatus, reputation: 0, city: "Surabaya" },
-    { name: "Citra Laras", email: "citra@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "rejected" as UserStatus, reputation: 0, city: "Yogyakarta" },
-    { name: "Dewa Warrior", email: "dewa@jalaninaja.local", password: "demo123", role: "warrior" as UserRole, status: "active" as UserStatus, reputation: 64, city: "Jakarta" },
-    { name: "Maya Warrior", email: "maya@jalaninaja.local", password: "demo123", role: "warrior" as UserRole, status: "active" as UserStatus, reputation: 58, city: "Surabaya" },
-    { name: "Tara Utami", email: "tara@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "pending" as UserStatus, reputation: 0, city: "Bandung" },
-    { name: "Ilham Ramadhan", email: "ilham@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 18, city: "Semarang" },
-    { name: "Salsa Wijaya", email: "salsa@jalaninaja.local", password: "demo123", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 28, city: "Denpasar" },
+    { avatar: 4, name: "Nadia Pratama", email: "nadia@jalaninaja.local", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 34, city: "Jakarta" },
+    { avatar: 1, name: "Bima Setiawan", email: "bima@jalaninaja.local", role: "traveler" as UserRole, status: "pending" as UserStatus, reputation: 0, city: "Surabaya" },
+    { avatar: 2, name: "Citra Laras", email: "citra@jalaninaja.local", role: "traveler" as UserRole, status: "rejected" as UserStatus, reputation: 0, city: "Yogyakarta" },
+    { avatar: 3, name: "Dewa Warrior", email: "dewa@jalaninaja.local", role: "warrior" as UserRole, status: "active" as UserStatus, reputation: 64, city: "Jakarta" },
+    { avatar: 2, name: "Maya Warrior", email: "maya@jalaninaja.local", role: "warrior" as UserRole, status: "active" as UserStatus, reputation: 58, city: "Surabaya" },
+    { avatar: 4, name: "Tara Utami", email: "tara@jalaninaja.local", role: "traveler" as UserRole, status: "pending" as UserStatus, reputation: 0, city: "Bandung" },
+    { avatar: 5, name: "Ilham Ramadhan", email: "ilham@jalaninaja.local", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 18, city: "Semarang" },
+    { avatar: 4, name: "Salsa Wijaya", email: "salsa@jalaninaja.local", role: "traveler" as UserRole, status: "active" as UserStatus, reputation: 28, city: "Denpasar" },
   ];
 
-  const hasOwnAdmin = Boolean(process.env.SUPERADMIN_EMAIL && process.env.SUPERADMIN_PASSWORD);
+  const password = createPasswordHash(crypto.randomBytes(18).toString("hex"));
   for (const seed of seeds) {
-    if (hasOwnAdmin && seed.role === "superadmin") continue;
     const existing = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [seed.email]);
     if (existing) {
-      await run(db, "UPDATE users SET city = COALESCE(city, ?) WHERE id = ?", [seed.city, existing.id]);
+      await run(db, "UPDATE users SET city = COALESCE(city, ?), avatar = CASE WHEN avatar = 6 THEN ? ELSE avatar END WHERE id = ?", [seed.city, seed.avatar, existing.id]);
       continue;
     }
-    await run(db, "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [seed.name, seed.email.toLowerCase(), seed.city, createPasswordHash(seed.password), seed.role, seed.status, seed.reputation, now, seed.status === "active" ? now : null],
+    await run(db, "INSERT INTO users (username, avatar, name, email, city, password_hash, role, status, reputation, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [seed.email.split("@")[0], seed.avatar, seed.name, seed.email.toLowerCase(), seed.city, password, seed.role, seed.status, seed.reputation, now, seed.status === "active" ? now : null],
     );
   }
 
@@ -474,19 +506,18 @@ async function normalizeVerifiedReportValidation(db: Client) {
   await runBatch(db, updates);
 }
 
+const DEMO_NEWS: Array<[city: string, title: string, body: string, hoursAgo: number]> = [
+  ["Bandung", "Pantauan Dago dan Pasteur", "Road Warrior melaporkan arus wisata mulai padat. Hindari jam pulang kerja jika menuju pusat kota.", 3],
+  ["Jakarta", "Kuningan mulai padat", "Kepadatan naik di akses perkantoran. Gunakan rute alternatif bila menuju Semanggi.", 5],
+  ["Surabaya", "Akses Ahmad Yani dipantau", "Satu lajur masih melambat karena pekerjaan jalan. Kurangi kecepatan di area penyempitan.", 8],
+];
+
 async function seedWarriorNews(db: Client) {
   const count = (await scalar<number>(db, "SELECT COUNT(*) AS count FROM warrior_news")) || 0;
   if (count > 0) return;
   const warrior = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE role = 'warrior' ORDER BY id LIMIT 1");
   if (!warrior) return;
-  const d13 = new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString();
-  const d14 = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
-  const items: [string, string, string, string][] = [
-    ["Bandung", "Pantauan Dago dan Pasteur", "Road Warrior melaporkan arus wisata mulai padat. Hindari jam pulang kerja jika menuju pusat kota.", d14],
-    ["Jakarta", "Kuningan mulai padat", "Kepadatan naik di akses perkantoran. Gunakan rute alternatif bila menuju Semanggi.", d13],
-    ["Surabaya", "Akses Ahmad Yani dipantau", "Satu lajur masih melambat karena pekerjaan jalan. Kurangi kecepatan di area penyempitan.", d13],
-  ];
-  await runBatch(db, items.map((item) => ({ sql: "INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", params: [warrior.id, item[0], item[1], item[2], item[3]] })));
+  await runBatch(db, DEMO_NEWS.map(([city, title, body, hoursAgo]) => ({ sql: "INSERT INTO warrior_news (user_id, city, title, body, created_at) VALUES (?, ?, ?, ?, ?)", params: [warrior.id, city, title, body, new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString()] })));
 }
 
 async function seedReports(db: Client) {
@@ -830,27 +861,28 @@ export async function voteReport(
   return { report: await getReportById(id), alreadyVoted: false };
 }
 
-export async function registerUser(name: string, email: string, password: string, city: string): Promise<User> {
+export async function registerUser(name: string, username: string, email: string, password: string, city: string, avatar: number): Promise<User> {
   const db = await getDb();
   const cleanEmail = email.trim().toLowerCase();
   const exists = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", [cleanEmail]);
   if (exists) throw new Error("Email sudah terdaftar.");
-  const { id } = await run(db, "INSERT INTO users (name, email, city, password_hash, role, status, reputation, created_at) VALUES (?, ?, ?, ?, 'traveler', 'pending', 0, ?)",
-    [name.trim(), cleanEmail, city.trim(), createPasswordHash(password), new Date().toISOString()],
+  if (await queryOne(db, "SELECT id FROM users WHERE username = ?", [username])) throw new Error("Username sudah dipakai. Coba yang lain.");
+  const { id } = await run(db, "INSERT INTO users (username, avatar, name, email, city, password_hash, role, status, reputation, created_at) VALUES (?, ?, ?, ?, ?, ?, 'traveler', 'pending', 0, ?)",
+    [username, avatar, name.trim(), cleanEmail, city.trim(), createPasswordHash(password), new Date().toISOString()],
   );
   const user = await getUserById(id);
   if (!user) throw new Error("Gagal membuat user.");
   return user;
 }
 
-export async function loginUser(email: string, password: string): Promise<{ user: User; token: string }> {
+export async function loginUser(login: string, password: string): Promise<{ user: User; token: string }> {
   const db = await getDb();
   const row = await queryOne<User & { password_hash: string }>(
     db,
-    `SELECT ${publicUserColumns()}, password_hash FROM users WHERE LOWER(email) = LOWER(?)`,
-    [email.trim().toLowerCase()],
+    `SELECT ${publicUserColumns()}, password_hash FROM users WHERE username = ? OR LOWER(email) = ?`,
+    [login.trim().toLowerCase(), login.trim().toLowerCase()],
   );
-  if (!row || !verifyPassword(password, row.password_hash)) throw new Error("Email atau password salah.");
+  if (!row || !verifyPassword(password, row.password_hash)) throw new Error("Username atau kata sandi salah.");
   if (row.status === "pending") throw new Error("Akun belum aktif. Tunggu persetujuan superadmin.");
   if (row.status === "deleted") throw new Error("Akses akun ini sudah dicabut oleh Superadmin.");
   if (row.status === "rejected") throw new Error("Pendaftaran akun ditolak.");
@@ -859,6 +891,8 @@ export async function loginUser(email: string, password: string): Promise<{ user
   await run(db, "INSERT INTO sessions (user_id, token, created_at, expires_at) VALUES (?, ?, ?, ?)", [row.id, token, new Date().toISOString(), expiresAt]);
   const user: User = {
     id: row.id,
+    username: row.username,
+    avatar: row.avatar,
     name: row.name,
     email: row.email,
     city: row.city,
@@ -1037,7 +1071,7 @@ export async function listWarriorNews(city?: string): Promise<WarriorNews[]> {
   }
   return queryAll<WarriorNews>(
     db,
-    `SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id WHERE ${filters.join(" AND ")} ORDER BY datetime(n.created_at) DESC LIMIT 10`,
+    `SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name, u.avatar AS author_avatar FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id WHERE ${filters.join(" AND ")} ORDER BY datetime(n.created_at) DESC LIMIT 10`,
     params,
   );
 }
@@ -1047,7 +1081,7 @@ export async function listWarriorNewsByUser(userId: number, includeDeleted = tru
   const where = includeDeleted ? "WHERE n.user_id = ?" : "WHERE n.user_id = ? AND n.deleted_at IS NULL";
   return queryAll<WarriorNews>(
     db,
-    `SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id ${where} ORDER BY datetime(n.created_at) DESC`,
+    `SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name, u.avatar AS author_avatar FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id ${where} ORDER BY datetime(n.created_at) DESC`,
     [userId],
   );
 }
@@ -1060,7 +1094,7 @@ export async function addWarriorNews(userId: number, city: string, title: string
 
 export async function getWarriorNewsById(id: number): Promise<WarriorNews | null> {
   const db = await getDb();
-  return queryOne<WarriorNews>(db, "SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id WHERE n.id = ?", [id]);
+  return queryOne<WarriorNews>(db, "SELECT n.id, n.user_id, n.city, n.title, n.body, n.created_at, n.deleted_at, u.name AS author_name, u.avatar AS author_avatar FROM warrior_news n LEFT JOIN users u ON u.id = n.user_id WHERE n.id = ?", [id]);
 }
 
 export async function updateWarriorNews(user: User, id: number, city: string, title: string, body: string): Promise<WarriorNews | null> {
@@ -1081,12 +1115,12 @@ export async function deleteWarriorNews(user: User, id: number): Promise<boolean
   return true;
 }
 
-export async function updateUserProfile(userId: number, name: string, email: string, city: string): Promise<User | null> {
+export async function updateUserProfile(userId: number, name: string, email: string, city: string, avatar: number): Promise<User | null> {
   const db = await getDb();
   const cleanEmail = email.trim().toLowerCase();
   const duplicate = await queryOne<{ id: number }>(db, "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?", [cleanEmail, userId]);
   if (duplicate) throw new Error("Email sudah digunakan akun lain.");
-  await run(db, "UPDATE users SET name = ?, email = ?, city = ? WHERE id = ?", [name.trim(), cleanEmail, city.trim(), userId]);
+  await run(db, "UPDATE users SET name = ?, email = ?, city = ?, avatar = ? WHERE id = ?", [name.trim(), cleanEmail, city.trim(), avatar, userId]);
   return getUserById(userId);
 }
 
