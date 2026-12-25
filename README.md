@@ -1,129 +1,87 @@
 # JalaninAja
 
-JalaninAja adalah web app fullstack sederhana bertema Smart City & Mobility. Aplikasi ini membantu pengguna melihat kondisi perjalanan berdasarkan cuaca, kualitas udara, warning BMKG, gempa terbaru, peta laporan, dan laporan komunitas berbasis kota.
+Cek jalan sebelum berangkat: cuaca, kualitas udara, peringatan BMKG, dan laporan jalan dari warga dalam satu skor perjalanan per kota.
 
-## Fitur utama
+Next.js 16, React 19, Tailwind 4, Leaflet, dan SQLite (libSQL).
 
-- Login dan register dengan approval superadmin.
-- Role Superadmin, Road Warrior, dan Traveler.
-- Superadmin bisa approve atau reject pendaftaran baru, aplikasi Road Warrior, dan laporan.
-- Road Warrior bisa mengirim laporan yang langsung verified dan bisa moderasi laporan pending.
-- Traveler bisa melihat dashboard, vote laporan, mengirim laporan pending, menyimpan favorit, membuat rencana perjalanan, dan apply menjadi Road Warrior.
-- Favorit kota tersimpan per akun.
-- Laporan komunitas mendukung lokasi GPS browser, reverse geocode OpenStreetMap, kecamatan, koordinat, dan foto untuk Road Warrior atau Superadmin.
-- Auto-report cuaca membuat laporan otomatis dengan badge "📡 Terdeteksi Otomatis" saat hujan tinggi terdeteksi.
-- Voting laporan memakai ambang dinamis sesuai jumlah user aktif. Komunitas kecil cukup 1 vote.
-- Dashboard menampilkan prakiraan 8 jam dari jam sekarang, rekomendasi waktu berangkat, prediksi kemacetan 2 jam terakhir, filter kecamatan, dan grafik tren 48 jam.
-- Halaman `/map` menampilkan laporan verified pada peta berbasis tile OpenStreetMap dengan marker per jenis laporan dan auto-refresh 15 menit.
-- Halaman `/profile` menampilkan statistik akun, riwayat laporan, favorit, rencana perjalanan, countdown, dan aplikasi Road Warrior.
-- SQLite lokal memakai `sql.js`.
-
-## Akun demo
-
-```txt
-Superadmin
-email: superadmin@jalaninaja.local
-password: admin123
-
-Road Warrior
-email: warrior@jalaninaja.local
-password: warrior123
-
-Traveler
-email: traveler@jalaninaja.local
-password: traveler123
-```
-
-Register akun baru akan masuk status pending. Login baru bisa dilakukan setelah superadmin approve dari `/admin`.
-
-## Install
+## Jalankan di laptop
 
 ```bash
 npm install
 npm run dev
 ```
 
-Buka:
+Buka http://localhost:3001. Database dibuat otomatis di `data/jalaninaja.sqlite`.
 
-```txt
-http://localhost:3000
-```
-
-## Build production
+Atau dengan Docker:
 
 ```bash
-npm run build
-npm run start
+docker compose up --build                       # versi produksi
+docker compose -f docker-compose.dev.yml up     # versi dev, berubah saat file disimpan
 ```
 
-Catatan: `next.config.ts` memakai `experimental.cpus = 1` agar proses build stabil pada environment kecil.
+## Peran
 
-## Struktur penting
+| Peran | Bisa apa |
+| --- | --- |
+| Traveler | Melapor, memberi suara, menyimpan kota favorit dan rencana, mengajukan diri jadi Road Warrior |
+| Road Warrior | Memverifikasi laporan di kota tugas, menulis kabar lapangan |
+| Superadmin | Menyetujui akun, mengangkat Road Warrior, melihat ringkasan semua kota |
 
-```txt
-app/
-  api/
-    auth/
-    admin/
-    weather/
-    reports/
-    favorites/
-    profile/
-    travel-plans/
-    geocode/
-    trends/
-  dashboard/
-  map/
-  reports/
-  favorites/
-  profile/
-  admin/
-  login/
-  register/
+Akun demo (dibuat saat database masih kosong):
+
+| Email | Kata sandi |
+| --- | --- |
+| traveler@jalaninaja.local | traveler123 |
+| warrior@jalaninaja.local | warrior123 |
+| superadmin@jalaninaja.local | admin123 |
+
+## Deploy tanpa laptop menyala
+
+Aplikasi ini satu server Node biasa, jadi bisa dipasang di mana saja yang menerima Docker atau `npm start`. Tidak perlu tunnel.
+
+### Gratis: Render + Turso
+
+Disk Render gratis terhapus setiap kali servernya tidur, jadi datanya disimpan di Turso.
+
+1. Buat database di https://turso.tech, lalu salin URL (`libsql://...`) dan token-nya.
+2. Di https://render.com pilih New, Blueprint, lalu hubungkan repo ini. Pengaturannya sudah ada di `render.yaml`.
+3. Isi variabel yang diminta (lihat tabel di bawah).
+
+Server gratis Render tidur setelah 15 menit tanpa pengunjung, jadi kunjungan pertama butuh sekitar satu menit.
+
+### VPS
+
+```bash
+cp .env.example .env    # isi SUPERADMIN_EMAIL dan SUPERADMIN_PASSWORD
+docker compose up -d --build
+```
+
+Data tersimpan di folder `data/`. Pasang HTTPS di depannya (Caddy atau Nginx), karena deteksi lokasi browser hanya jalan di HTTPS atau localhost.
+
+### Variabel
+
+| Nama | Fungsi |
+| --- | --- |
+| `DATABASE_URL` | Kosong berarti SQLite lokal. Isi `libsql://...` untuk Turso |
+| `DATABASE_AUTH_TOKEN` | Token Turso |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Superadmin pertama. Kalau diisi sejak database kosong, akun demo `admin123` tidak dibuat |
+| `SEED_DEMO` | `false` supaya akun dan laporan demo tidak dibuat |
+
+## Struktur
+
+```
+app/            halaman dan API
 components/
-lib/
-  db.ts
-  server-auth.ts
-  client-auth.ts
-  weather.ts
-  bmkg.ts
-  server-http.ts
-data/
+  ui/           Button, Card, Dialog, Field, Chips, Badge, StatRow, EmptyState, Toast, ...
+  charts/       ColumnChart, BarList, Heatmap
+  layout/       AppNav, PageHeader, SceneBackdrop, RoleGate
+  forms/        CityCombobox, CitySearch, PhotoField
+  reports/      ReportCard, ReportFeed, ReportForm, ModerationQueue
+  dashboard/ map/ account/ admin/ landing/
+hooks/          useSession, useLoad, useNotice, useConfirm
+lib/            database, cuaca, BMKG, format, metadata laporan
+art/            sumber model 3D (Blender Python) untuk public/ilustrasi
 ```
 
-Database otomatis dibuat atau dimigrasi di:
-
-```txt
-data/jalaninaja.sqlite
-```
-
-Jika ingin reset data dummy, hapus file tersebut lalu jalankan ulang project.
-
-## Endpoint cek cepat
-
-```txt
-http://localhost:3000/api/weather?city=Bandung
-http://localhost:3000/api/reports?city=Bandung&status=all
-http://localhost:3000/api/trends?city=Bandung
-http://localhost:3000/api/earthquakes?city=Bandung
-```
-
-Endpoint yang menyimpan data akun, favorit, laporan, profil, travel plan, dan admin membutuhkan token login dari aplikasi.
-
-## Deployment aaPanel + Cloudflare Tunnel
-
-1. Upload folder project ke VPS.
-2. Jalankan `npm install`.
-3. Jalankan `npm run build`.
-4. Gunakan PM2:
-
-```bash
-npm install -g pm2
-pm2 start npm --name jalaninaja -- start
-pm2 save
-```
-
-5. Buat reverse proxy di aaPanel ke port Next.js.
-6. Arahkan domain melalui Cloudflare Tunnel.
-
-Catatan: API eksternal dipanggil dari server Next.js, bukan langsung dari browser. Ini membantu mengurangi masalah CORS dan koneksi berbeda antara laptop dan HP.
+Semua ilustrasi dibuat khusus untuk proyek ini. Untuk mengubahnya, edit `art/scenes.py` lalu jalankan `art/render.sh`.
