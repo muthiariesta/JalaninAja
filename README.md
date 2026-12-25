@@ -28,13 +28,15 @@ docker compose -f docker-compose.dev.yml up     # versi dev, berubah saat file d
 | Road Warrior | Memverifikasi laporan di kota tugas, menulis kabar lapangan |
 | Superadmin | Menyetujui akun, mengangkat Road Warrior, melihat ringkasan semua kota |
 
-Akun demo (dibuat saat database masih kosong):
+Masuk memakai username (email juga bisa). Akun bawaan dibuat otomatis saat server jalan:
 
-| Email | Kata sandi |
-| --- | --- |
-| traveler@jalaninaja.local | traveler123 |
-| warrior@jalaninaja.local | warrior123 |
-| superadmin@jalaninaja.local | admin123 |
+| Username | Peran | Kata sandi |
+| --- | --- | --- |
+| `traveler` | Traveler | `DEMO_PASSWORD`, bawaannya `jalanaja` |
+| `warrior` | Road Warrior | `DEMO_PASSWORD`, bawaannya `jalanaja` |
+| `SUPERADMIN_USERNAME` | Superadmin | `SUPERADMIN_PASSWORD` di file `.env` |
+
+Di laptop, halaman Masuk punya tombol untuk langsung masuk sebagai ketiganya. Laporan demo digeser ke waktu sekarang kalau sudah basi, jadi demonya tidak pernah kosong.
 
 ## Deploy tanpa laptop menyala
 
@@ -46,14 +48,14 @@ Disk Render gratis terhapus setiap kali servernya tidur, jadi datanya disimpan d
 
 1. Buat database di https://turso.tech, lalu salin URL (`libsql://...`) dan token-nya.
 2. Di https://render.com pilih New, Blueprint, lalu hubungkan repo ini. Pengaturannya sudah ada di `render.yaml`.
-3. Isi variabel yang diminta (lihat tabel di bawah).
+3. Isi `DATABASE_URL` dan `DATABASE_AUTH_TOKEN`. Kata sandi Superadmin dibuatkan Render, lihat di tab Environment.
 
 Server gratis Render tidur setelah 15 menit tanpa pengunjung, jadi kunjungan pertama butuh sekitar satu menit.
 
 ### VPS
 
 ```bash
-cp .env.example .env    # isi SUPERADMIN_EMAIL dan SUPERADMIN_PASSWORD
+cp .env.example .env    # isi SUPERADMIN_USERNAME dan SUPERADMIN_PASSWORD
 docker compose up -d --build
 ```
 
@@ -65,7 +67,8 @@ Data tersimpan di folder `data/`. Pasang HTTPS di depannya (Caddy atau Nginx), k
 | --- | --- |
 | `DATABASE_URL` | Kosong berarti SQLite lokal. Isi `libsql://...` untuk Turso |
 | `DATABASE_AUTH_TOKEN` | Token Turso |
-| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Superadmin pertama. Kalau diisi sejak database kosong, akun demo `admin123` tidak dibuat |
+| `SUPERADMIN_USERNAME`, `SUPERADMIN_PASSWORD` | Akun Superadmin. Mengganti nilainya berarti mengganti kata sandi |
+| `DEMO_PASSWORD` | Kata sandi akun `traveler` dan `warrior` |
 | `SEED_DEMO` | `false` supaya akun dan laporan demo tidak dibuat |
 
 ## Struktur
@@ -73,7 +76,7 @@ Data tersimpan di folder `data/`. Pasang HTTPS di depannya (Caddy atau Nginx), k
 ```
 app/            halaman dan API
 components/
-  ui/           Button, Card, Dialog, Field, Chips, Badge, StatRow, EmptyState, Toast, ...
+  ui/           Art, Avatar, Button, Card, Dialog, Field, Chips, Badge, StatRow, EmptyState, Toast, ...
   charts/       ColumnChart, BarList, Heatmap
   layout/       AppNav, PageHeader, SceneBackdrop, RoleGate
   forms/        CityCombobox, CitySearch, PhotoField
@@ -84,4 +87,4 @@ lib/            database, cuaca, BMKG, format, metadata laporan
 art/            sumber model 3D (Blender Python) untuk public/ilustrasi
 ```
 
-Semua ilustrasi dibuat khusus untuk proyek ini. Untuk mengubahnya, edit `art/scenes.py` lalu jalankan `art/render.sh`.
+Semua ilustrasi dibuat khusus untuk proyek ini. Untuk mengubahnya, edit `art/scenes.py` (adegan) atau `art/icons.py` (ikon, avatar, logo) lalu jalankan `art/render.sh`.
