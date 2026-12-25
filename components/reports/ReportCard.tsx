@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin } from "@/components/ui/icons";
 import Badge from "@/components/ui/Badge";
 import ReportPhoto from "@/components/reports/ReportPhoto";
 import type { Report } from "@/lib/db";
@@ -15,7 +15,7 @@ export default function ReportCard({ report, distance, showStatus, onOpenPhoto, 
   const hasNote = report.validation_note && !/^Validasi (Road Warrior|otomatis):/.test(report.validation_note);
   return (
     <article className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 py-5 first:pt-0 last:pb-0 @xl:grid-cols-[8.5rem_minmax(0,1fr)] @xl:gap-x-5">
-      <button type="button" onClick={onOpenPhoto} aria-label={`Perbesar gambar laporan ${report.location}`} className="self-start overflow-hidden rounded-tile @xl:row-span-2">
+      <button type="button" onClick={onOpenPhoto} aria-label={`Perbesar gambar laporan ${report.location}`} className="self-start overflow-hidden rounded-[1.5rem] rounded-br-[2.5rem] @xl:row-span-2">
         <ReportPhoto report={report} className="aspect-square w-full" />
       </button>
       <div className="min-w-0">
@@ -24,7 +24,7 @@ export default function ReportCard({ report, distance, showStatus, onOpenPhoto, 
           {showStatus ? <Badge tone={STATUS[report.status].tone}>{STATUS[report.status].label}</Badge> : null}
           {report.auto_detected ? <Badge tone="blue">Dari data cuaca</Badge> : null}
         </div>
-        <h3 className="mt-2 leading-snug font-bold">{report.location}</h3>
+        <h3 className="mt-2 font-display text-lg leading-snug">{report.location}</h3>
         <p className="flex items-center gap-1 text-sm text-ink-2"><MapPin size={14} className="shrink-0" /><span className="truncate">{place || "Seluruh kota"}{typeof distance === "number" ? `, ${distance.toFixed(1)} km dari kamu` : ""}</span></p>
       </div>
       <div className="col-span-2 min-w-0 @xl:col-span-1 @xl:col-start-2">

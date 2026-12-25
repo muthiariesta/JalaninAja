@@ -14,7 +14,7 @@ export default function Chips<T extends string>({ options, value, onChange, labe
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={cn("min-h-11 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors md:min-h-10", value === option.value ? "bg-ink text-white" : "bg-[#e6eff8] text-ink-2 hover:bg-[#d7e5f3] hover:text-ink")}
+          className={cn("min-h-11 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors md:min-h-10", value === option.value ? "bg-sun text-ink" : "bg-[#eaf2fa] text-ink-2 hover:bg-[#dbe8f5] hover:text-ink")}
         >
           {option.label}
         </button>

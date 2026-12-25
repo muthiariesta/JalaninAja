@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 
 export function pageOf<T>(items: T[], page: number, size: number) {

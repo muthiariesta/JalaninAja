@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { MapPin, Search } from "lucide-react";
+import { MapPin, Search } from "@/components/ui/icons";
 import { INDONESIA_CITIES, type CityCoord } from "@/lib/weather";
 import { cn } from "@/lib/cn";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, ShieldCheck, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { Pencil, Eye, ThumbsDown, ThumbsUp, Trash2 } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
 import EmptyState from "@/components/ui/EmptyState";
@@ -41,7 +41,7 @@ export default function ReportFeed({ reports, emptyTitle, emptyText, showStatus,
 
   const actionsFor = (report: Report) => {
     const pending = report.status === "pending";
-    if (onModerate && pending) return <Button onClick={() => setReviewing(report)} icon={<ShieldCheck size={18} />}>Periksa</Button>;
+    if (onModerate && pending) return <Button onClick={() => setReviewing(report)} icon={<Eye size={19} />}>Periksa</Button>;
     if (pending && (onEdit || onDelete)) {
       return (
         <div className="flex gap-2">

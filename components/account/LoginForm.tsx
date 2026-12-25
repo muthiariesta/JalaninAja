@@ -3,28 +3,28 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { api, errorText } from "@/lib/api";
 import { setStoredAuth } from "@/lib/client-auth";
-import type { User } from "@/lib/db";
-import { ROLE_HOME } from "@/lib/roles";
+import type { User, UserRole } from "@/lib/db";
+import { ROLE_HOME, ROLE_LABEL } from "@/lib/roles";
 
-export type DemoAccount = { label: string; email: string; password: string };
+export type QuickLogin = { username: string; password: string; role: UserRole; avatar: number };
 
-export default function LoginForm({ demo }: { demo: DemoAccount[] }) {
+export default function LoginForm({ quick }: { quick: QuickLogin[] }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const enter = async (username: string, password: string) => {
     setBusy(true);
     setError("");
     try {
-      const { token, user } = await api<{ token: string; user: User }>("/api/auth/login", { method: "POST", body: { email, password } });
+      const { token, user } = await api<{ token: string; user: User }>("/api/auth/login", { method: "POST", body: { username, password } });
       setStoredAuth({ token, user });
       router.push(ROLE_HOME[user.role]);
     } catch (reason) {
@@ -33,19 +33,28 @@ export default function LoginForm({ demo }: { demo: DemoAccount[] }) {
     }
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void enter(username, password);
+  };
+
   return (
     <>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+        <Field label="Username"><Input autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={(event) => setUsername(event.target.value)} /></Field>
         <Field label="Kata sandi"><PasswordInput autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
         {error ? <p role="alert" className="rounded-control bg-coral-soft px-4 py-3 text-sm text-coral-ink">{error}</p> : null}
         <Button type="submit" size="lg" className="w-full" loading={busy}>Masuk</Button>
       </form>
-      {demo.length ? (
-        <div className="mt-6 rounded-tile bg-canvas p-4">
-          <p className="mb-2.5 text-sm font-semibold">Coba pakai akun demo</p>
-          <div className="flex flex-wrap gap-2">
-            {demo.map((account) => <Button key={account.email} variant="outline" className="px-4 text-sm" onClick={() => { setEmail(account.email); setPassword(account.password); setError(""); }}>{account.label}</Button>)}
+      {quick.length ? (
+        <div className="mt-7">
+          <p className="mb-2.5 text-sm font-semibold">Langsung coba sebagai</p>
+          <div className="grid grid-cols-3 gap-2">
+            {quick.map((account) => (
+              <button key={account.username} type="button" disabled={busy} onClick={() => enter(account.username, account.password)} className="flex flex-col items-center gap-1.5 rounded-[1.4rem] bg-canvas p-2.5 text-xs font-semibold transition-transform hover:-translate-y-0.5 disabled:opacity-50">
+                <Avatar avatar={account.avatar} className="size-14" />{ROLE_LABEL[account.role]}
+              </button>
+            ))}
           </div>
         </div>
       ) : null}

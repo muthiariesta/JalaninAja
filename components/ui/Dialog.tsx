@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 const SIZE = { sm: "md:max-w-md", md: "md:max-w-2xl", lg: "md:max-w-4xl" };

@@ -9,5 +9,5 @@ export default function ReportPhoto({ report, className }: { report: Report; cla
      
     return <img src={report.photo_url} alt={`Foto ${REPORT_TYPES[report.type].label.toLowerCase()} di ${report.location}`} className={cn("object-cover", className)} />;
   }
-  return <span className={cn("grid place-items-center bg-sky", className)}><ReportArt type={report.type} sizes="240px" className="size-[88%]" /></span>;
+  return <span className={cn("grid place-items-center", className)} style={{ background: REPORT_TYPES[report.type].back }}><ReportArt type={report.type} sizes="240px" className="size-[88%]" /></span>;
 }

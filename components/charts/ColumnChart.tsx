@@ -55,7 +55,7 @@ export default function ColumnChart({ data, unit, caption, height = 200, note }:
       </div>
       <div aria-hidden className="mt-2 ml-8 flex">
         {data.map((item, index) => (
-          <span key={item.id} className="flex min-w-0 flex-1 flex-col items-center text-center text-xs text-ink-2 tabular-nums">
+          <span key={item.id} className="flex min-w-0 flex-1 flex-col items-center text-center text-[0.6875rem] whitespace-nowrap md:text-xs text-ink-2 tabular-nums">
             {index % every === 0 ? <>{item.label}{item.sublabel ? <span className="block whitespace-nowrap text-ink-3">{item.sublabel}</span> : null}</> : null}
           </span>
         ))}

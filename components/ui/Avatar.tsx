@@ -1,9 +1,26 @@
+import Art, { type ArtName } from "@/components/ui/Art";
 import { cn } from "@/lib/cn";
 
-const COLORS = ["bg-[#ffd9a3] text-[#7a4a00]", "bg-[#bfe3c9] text-[#17593a]", "bg-[#bfdcfb] text-[#184a9a]", "bg-[#f9c9c0] text-[#8a2d20]", "bg-[#d9d0f5] text-[#4d3796]"];
+const BACK = ["", "bg-[#b9dcff]", "bg-[#b5efd3]", "bg-[#ffe19a]", "bg-[#ddd1ff]", "bg-[#ffcdc4]", "bg-[#cfe8ff]"];
+export const AVATARS = [1, 2, 3, 4, 5, 6];
 
-export default function Avatar({ name, className }: { name: string; className?: string }) {
-  const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-  const color = COLORS[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % COLORS.length];
-  return <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold", color, className)}>{initials}</span>;
+export default function Avatar({ avatar, className = "size-12" }: { avatar?: number | null; className?: string }) {
+  const id = avatar && avatar >= 1 && avatar <= 6 ? avatar : 6;
+  return <span aria-hidden className={cn("grid shrink-0 place-items-end overflow-hidden rounded-[30%]", BACK[id], className)}><Art name={`ava${id}` as ArtName} className="size-full scale-[1.12] object-bottom" /></span>;
+}
+
+export function AvatarPicker({ value, onChange }: { value: number; onChange: (avatar: number) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-semibold">Pilih avatar</legend>
+      <div className="grid grid-cols-6 gap-2">
+        {AVATARS.map((id) => (
+          <label key={id} className={cn("relative cursor-pointer rounded-[1.25rem] border-3 p-0.5 transition-colors has-focus-visible:outline-3 has-focus-visible:outline-brand", value === id ? "border-brand" : "border-transparent hover:border-line")}>
+            <input type="radio" name="avatar" className="sr-only" aria-label={`Avatar ${id}`} checked={value === id} onChange={() => onChange(id)} />
+            <Avatar avatar={id} className="aspect-square size-full" />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }

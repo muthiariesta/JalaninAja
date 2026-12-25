@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera } from "lucide-react";
+import { Camera } from "@/components/ui/icons";
 import { errorText } from "@/lib/api";
 import { readPhoto } from "@/lib/image";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { LocateFixed } from "lucide-react";
+import { Locate } from "@/components/ui/icons";
 import ReportFeed from "@/components/reports/ReportFeed";
 import type { Moderation } from "@/components/reports/ModerationDialog";
 import Button from "@/components/ui/Button";
@@ -36,7 +36,7 @@ export default function ModerationQueue({ title, description, reports, byType, o
   };
 
   return (
-    <Card title={title} description={here ? `Laporan dalam ${NEARBY_KM} km dari kamu ditampilkan lebih dulu.` : description} action={<Button variant={here ? "primary" : "soft"} aria-pressed={Boolean(here)} loading={locating} onClick={here ? () => setHere(null) : findMe} icon={<LocateFixed size={18} />}>Terdekat dulu</Button>}>
+    <Card tint="sun" art="papan" title={title} description={here ? `Laporan dalam ${NEARBY_KM} km dari kamu ditampilkan lebih dulu.` : description} action={<Button variant={here ? "primary" : "soft"} aria-pressed={Boolean(here)} loading={locating} onClick={here ? () => setHere(null) : findMe} icon={<Locate size={18} />}>Terdekat dulu</Button>}>
       <Chips label="Status laporan" value={status} onChange={setStatus} options={STATUS_FILTERS} className={byType ? "mb-1" : "mb-5"} />
       {byType ? <Chips label="Jenis laporan" value={type} onChange={setType} options={TYPES} className="mb-5" /> : null}
       <ReportFeed reports={list} from={here} showStatus={status === "all"} onModerate={decide} emptyTitle={status === "pending" ? "Semua laporan sudah diperiksa" : "Tidak ada laporan"} emptyText={status === "pending" ? "Laporan baru dari warga akan masuk ke sini." : "Coba ganti status atau jenis laporannya."} />

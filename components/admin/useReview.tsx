@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api } from "@/lib/api";

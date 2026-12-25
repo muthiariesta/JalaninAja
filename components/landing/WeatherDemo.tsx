@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Chips from "@/components/ui/Chips";
 import SceneBackdrop from "@/components/layout/SceneBackdrop";
-import { SafetyGauge } from "@/components/dashboard/SafetyCard";
+import { Speedometer } from "@/components/dashboard/SafetyCard";
 import { calculateSafetyScore, getSafetyLabel, type WeatherData } from "@/lib/weather";
 import type { SceneName } from "@/lib/scene";
 
@@ -22,15 +22,15 @@ export default function WeatherDemo() {
   const demo = DEMOS.find((item) => item.value === scene)!;
   const score = calculateSafetyScore({ ...BASE, ...demo.weather }, demo.reports, 0);
   return (
-    <div className="overflow-hidden rounded-sheet border border-line bg-surface">
-      <div className="relative aspect-4/3 md:aspect-[2/1]"><SceneBackdrop scene={scene} /></div>
+    <div className="overflow-hidden rounded-[2.75rem] bg-surface p-2 shadow-float">
+      <div className="relative aspect-4/3 overflow-hidden rounded-[2.25rem] md:aspect-[2/1]"><SceneBackdrop scene={scene} /></div>
       <div className="grid items-center gap-6 p-5 md:grid-cols-[minmax(0,1fr)_auto] md:p-8">
         <div className="min-w-0">
           <Chips label="Contoh cuaca" value={scene} onChange={setScene} options={DEMOS} />
           <p aria-live="polite" className="mt-4 max-w-xl text-lg leading-relaxed"><b>{getSafetyLabel(score).label}.</b> {demo.text}</p>
           <p className="mt-2 text-sm text-ink-3">Contoh perhitungan, bukan kondisi saat ini.</p>
         </div>
-        <SafetyGauge score={score} className="mx-auto w-48" />
+        <div className="mx-auto rounded-[2rem] rounded-b-[3.5rem] bg-ink px-6 pt-5 pb-4"><Speedometer score={score} className="w-52" /></div>
       </div>
     </div>
   );

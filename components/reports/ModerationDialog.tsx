@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
 import { Field, Input, Textarea } from "@/components/ui/Field";

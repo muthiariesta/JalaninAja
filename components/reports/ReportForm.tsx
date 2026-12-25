@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { LocateFixed } from "lucide-react";
+import { Locate } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import PhotoField from "@/components/forms/PhotoField";
@@ -51,7 +51,7 @@ export default function ReportForm({ initial = EMPTY, submitLabel, onSubmit }: {
         <legend className="mb-2 text-sm font-semibold">Apa yang terjadi?</legend>
         <div className="grid grid-cols-3 gap-2 md:grid-cols-5">
           {REPORT_TYPE_KEYS.map((type) => (
-            <label key={type} className={cn("flex cursor-pointer flex-col items-center rounded-tile border-2 px-1 pt-1.5 pb-2.5 text-center text-xs font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-brand", draft.type === type ? "border-brand bg-brand-soft" : "border-line hover:border-[#b9cbe0]")}>
+            <label key={type} className={cn("relative flex cursor-pointer flex-col items-center rounded-tile border-2 px-1 pt-1.5 pb-2.5 text-center text-xs font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-brand", draft.type === type ? "border-brand bg-brand-soft" : "border-line hover:border-[#b9cbe0]")}>
               <input type="radio" name="type" className="sr-only" checked={draft.type === type} onChange={() => set({ type })} />
               <ReportArt type={type} className="size-18" />
               {REPORT_TYPES[type].short}
@@ -64,7 +64,7 @@ export default function ReportForm({ initial = EMPTY, submitLabel, onSubmit }: {
         <legend className="mb-2 text-sm font-semibold">Seberapa parah?</legend>
         <div className="grid grid-cols-3 gap-2">
           {SEVERITY_KEYS.map((severity) => (
-            <label key={severity} className={cn("cursor-pointer rounded-control border-2 px-3 py-2.5 text-sm transition-colors has-focus-visible:outline-3 has-focus-visible:outline-brand", draft.severity === severity ? "border-brand bg-brand-soft" : "border-line hover:border-[#b9cbe0]")}>
+            <label key={severity} className={cn("relative cursor-pointer rounded-control border-2 px-3 py-2.5 text-sm transition-colors has-focus-visible:outline-3 has-focus-visible:outline-brand", draft.severity === severity ? "border-brand bg-brand-soft" : "border-line hover:border-[#b9cbe0]")}>
               <input type="radio" name="severity" className="sr-only" checked={draft.severity === severity} onChange={() => set({ severity })} />
               <b className="block">{SEVERITY[severity].label}</b><span className="text-xs text-ink-2">{SEVERITY[severity].hint}</span>
             </label>
@@ -77,7 +77,7 @@ export default function ReportForm({ initial = EMPTY, submitLabel, onSubmit }: {
         <Field label="Nama daerah"><Input value={draft.district} onChange={(event) => set({ district: event.target.value })} placeholder="Contoh: Coblong" /></Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="soft" onClick={fillFromGps} loading={busy === "gps"} icon={<LocateFixed size={18} />}>Pakai lokasi saya</Button>
+        <Button variant="soft" onClick={fillFromGps} loading={busy === "gps"} icon={<Locate size={18} />}>Pakai lokasi saya</Button>
         {draft.latitude !== null ? <span className="text-sm text-leaf-ink">Titik di peta sudah tersimpan</span> : null}
       </div>
 

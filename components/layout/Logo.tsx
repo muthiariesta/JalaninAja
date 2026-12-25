@@ -1,10 +1,11 @@
-import { Route } from "lucide-react";
+import Art from "@/components/ui/Art";
 
+/** Huruf J-nya adalah jalan 3D, sisanya menyambung sebagai tulisan. */
 export default function Logo() {
   return (
-    <span className="flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-[0.7rem] bg-brand text-white"><Route size={20} strokeWidth={2.4} /></span>
-      <span className="text-lg font-extrabold tracking-tight">JalaninAja</span>
+    <span className="flex items-end" role="img" aria-label="JalaninAja">
+      <Art name="logo" priority className="-mr-1 h-11 w-auto" />
+      <span aria-hidden className="mb-1 font-display text-[1.6rem] leading-none">alaninaja</span>
     </span>
   );
 }
