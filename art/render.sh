@@ -8,4 +8,5 @@ for k in macet banjir tutup longsor kecelakaan; do python scenes.py icon $k rend
 for k in peta favorit kunci rencana warrior; do python scenes.py obj $k render/objek-$k.png 1; done
 python scenes.py solo rider render/masuk.png 1
 python scenes.py solo van render/daftar.png 1
+mkdir -p render/ikon && python icons.py 1 render/ikon
 python export.py

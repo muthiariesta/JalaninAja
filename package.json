@@ -9,11 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource-variable/parkinsans": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
     "@libsql/client": "^0.18.0",
+    "@phosphor-icons/react": "^2.1.10",
     "@types/leaflet": "^1.9.21",
     "leaflet": "^1.9.4",
-    "lucide-react": "^1.16.0",
     "next": "16.2.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",

@@ -15,3 +15,8 @@ for k in 'cerah berawan hujan badai malam malam-hujan'.split(): save(pick('cuaca
 for k in 'macet banjir tutup longsor kecelakaan'.split(): save(trim(pick('laporan-'+k),.03,True,440,1),'laporan-'+k)
 for k in 'peta favorit kunci rencana warrior'.split(): save(trim(pick('objek-'+k),.03,True,480),'objek-'+k)
 for k in ('masuk','daftar'): save(trim(pick(k),.01,True,1200),k)
+import glob
+for f in glob.glob(os.path.join(F,'ikon','ikon-*.png')):
+    n=os.path.basename(f)[:-4];im=Image.open(f).convert('RGBA')
+    save(trim(im,.0,False,None) if n=='ikon-logo' else trim(im,.02,True,320),n,90)
+trim(Image.open(F+'ikon/ikon-logo.png').convert('RGBA'),.04,True,256).save(os.path.join(A,'..','app','icon.png'),optimize=False)
