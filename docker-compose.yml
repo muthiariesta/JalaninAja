@@ -1,18 +1,16 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     image: jalaninaja-app
     container_name: jalaninaja-app
     ports:
       - "3001:3001"
     volumes:
       - ./data:/app/data
-    dns:
-      - 1.1.1.1
-      - 8.8.8.8
     environment:
-      - NODE_ENV=production
-      - TZ=Asia/Jakarta
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_AUTH_TOKEN: ${DATABASE_AUTH_TOKEN:-}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
     restart: unless-stopped
