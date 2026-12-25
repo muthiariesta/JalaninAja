@@ -8,6 +8,9 @@ export type StoredAuth = {
 const STORAGE_KEY = "jalaninaja_auth";
 const LEGACY_STORAGE_KEY = "jalaninaja_auth";
 
+let cachedRaw: string | null = null;
+let cachedAuth: StoredAuth | null = null;
+
 export function getStoredAuth(): StoredAuth | null {
   if (typeof window === "undefined") return null;
   try {
@@ -15,7 +18,12 @@ export function getStoredAuth(): StoredAuth | null {
     // saat tab/browser baru dibuka. LocalStorage lama dari versi sebelumnya dibersihkan.
     window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) as StoredAuth : null;
+    // Referensi yang sama selama isinya sama, supaya aman dipakai useSyncExternalStore.
+    if (raw !== cachedRaw) {
+      cachedRaw = raw;
+      cachedAuth = raw ? JSON.parse(raw) as StoredAuth : null;
+    }
+    return cachedAuth;
   } catch {
     return null;
   }
