@@ -4,7 +4,7 @@ import Art from "@/components/ui/Art";
 export default function Logo() {
   return (
     <span className="flex items-end" role="img" aria-label="JalaninAja">
-      <Art name="logo" priority className="-mr-1 h-11 w-auto" />
+      <Art name="logo" priority className="mr-1.5 h-11 w-auto" />
       <span aria-hidden className="mb-1 font-display text-[1.6rem] leading-none">alaninaja</span>
     </span>
   );

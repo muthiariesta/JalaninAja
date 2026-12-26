@@ -7,17 +7,12 @@ import Avatar from "@/components/ui/Avatar";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import { LogOut } from "@/components/ui/icons";
 import Logo from "@/components/layout/Logo";
-import { LOGIN_TAB, linksFor, type NavLink } from "@/components/layout/nav-links";
+import { LOGIN_TAB, linksFor } from "@/components/layout/nav-links";
 import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import { clearStoredAuth } from "@/lib/client-auth";
 import { cn } from "@/lib/cn";
-import type { User } from "@/lib/db";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/roles";
-
-function NavArt({ art, user, className }: { art: NavLink["art"]; user: User | null; className: string }) {
-  return art === "ava" ? <Avatar avatar={user?.avatar} className={className} /> : <Art name={art} sizes="64px" className={className} />;
-}
 
 /** Bar atas di semua layar, ditambah tab bar bawah khusus HP. */
 export default function AppNav() {
@@ -43,7 +38,7 @@ export default function AppNav() {
               const active = pathname === href;
               return (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center gap-1.5 rounded-full py-1 pr-4 pl-2 text-[0.9375rem] font-semibold transition-colors", active ? "bg-[#ffe19a] text-ink" : "text-ink-2 hover:bg-canvas hover:text-ink")}>
-                  <NavArt art={art} user={user} className="size-9" />{label}
+                  <Art name={art} sizes="64px" className="size-9" />{label}
                 </Link>
               );
             }) : null}
@@ -51,8 +46,10 @@ export default function AppNav() {
           <div className="flex min-w-24 items-center justify-end gap-2">
             {!ready ? null : user ? (
               <>
-                <Avatar avatar={user.avatar} className="size-11" />
-                <div className="hidden leading-tight lg:block"><b className="block max-w-36 truncate text-sm">{user.name}</b><span className="text-xs text-ink-2">{ROLE_LABEL[user.role]}</span></div>
+                <Link href="/profile" aria-label={`Profil ${user.name}`} aria-current={pathname === "/profile" ? "page" : undefined} className={cn("flex min-h-12 min-w-0 items-center gap-2 rounded-full p-1 pr-3.5 transition-colors", pathname === "/profile" ? "bg-[#ffe19a]" : "hover:bg-canvas")}>
+                  <Avatar avatar={user.avatar} className="size-10 rounded-full" />
+                  <span className="min-w-0 leading-tight"><b className="block max-w-24 truncate text-sm lg:hidden">{user.name.split(" ")[0]}</b><b className="hidden max-w-36 truncate text-sm lg:block">{user.name}</b><span className="hidden text-xs text-ink-2 lg:block">{ROLE_LABEL[user.role]}</span></span>
+                </Link>
                 <Button variant="ghost" size="icon" onClick={logout} aria-label="Keluar dari akun" title="Keluar" icon={<LogOut size={20} />} />
               </>
             ) : (
@@ -73,7 +70,7 @@ export default function AppNav() {
               <li key={href} className="flex-1">
                 <Link href={href} aria-current={active ? "page" : undefined} className={cn("relative flex h-17 flex-col items-center justify-end gap-0.5 pb-2 text-xs font-semibold", active ? "text-ink" : "text-ink-3")}>
                   <span className={cn("absolute left-1/2 grid -translate-x-1/2 place-items-center rounded-full transition-all duration-200", active ? "-top-5 size-16 bg-surface" : "top-1.5 size-10")}>
-                    <NavArt art={art} user={user} className={active ? "size-13" : "size-9 opacity-75"} />
+                    <Art name={art} sizes="64px" className={active ? "size-13" : "size-9 opacity-75"} />
                   </span>
                   {tab}
                 </Link>
