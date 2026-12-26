@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { ChevronDown, Eye, EyeOff } from "@/components/ui/icons";
+import { Eye, EyeOff } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
@@ -20,15 +20,6 @@ export function Input({ className, ...rest }: ComponentProps<"input">) {
 
 export function Textarea({ className, rows = 3, ...rest }: ComponentProps<"textarea">) {
   return <textarea rows={rows} className={cn("control resize-y", className)} {...rest} />;
-}
-
-export function Select({ className, children, ...rest }: ComponentProps<"select">) {
-  return (
-    <span className={cn("relative block", className)}>
-      <select className="control appearance-none pr-10" {...rest}>{children}</select>
-      <ChevronDown size={18} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-ink-3" />
-    </span>
-  );
 }
 
 export function PasswordInput(props: ComponentProps<"input">) {

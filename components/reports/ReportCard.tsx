@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { MapPin } from "@/components/ui/icons";
 import Badge from "@/components/ui/Badge";
+import StatusIcon from "@/components/ui/StatusIcon";
 import ReportPhoto from "@/components/reports/ReportPhoto";
 import type { Report } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
@@ -21,7 +22,7 @@ export default function ReportCard({ report, distance, showStatus, onOpenPhoto, 
       <div className="min-w-0">
         <div className="flex flex-wrap gap-1.5">
           <Badge tone={SEVERITY[report.severity].tone}>{REPORT_TYPES[report.type].short} {SEVERITY[report.severity].label.toLowerCase()}</Badge>
-          {showStatus ? <Badge tone={STATUS[report.status].tone}>{STATUS[report.status].label}</Badge> : null}
+          {showStatus ? <Badge tone={STATUS[report.status].tone} icon={<StatusIcon tone={STATUS[report.status].tone} />} className="pl-1.5">{STATUS[report.status].label}</Badge> : null}
           {report.auto_detected ? <Badge tone="blue">Dari data cuaca</Badge> : null}
         </div>
         <h3 className="mt-2 font-display text-lg leading-snug">{report.location}</h3>

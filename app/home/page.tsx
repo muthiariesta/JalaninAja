@@ -55,8 +55,8 @@ function Home({ user }: { user: User }) {
           { label: "Laporan menunggu", value: pending, art: "papan", tint: "sky" },
           { label: "Poin reputasi", value: data.stats.reputation, art: "piala", tint: "mint" },
         ]} />
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <Card tint="coral" art="koper" title="Rencana perjalanan" action={<Button variant="soft" onClick={() => openPlan(null)} icon={<Plus size={18} />}>Tambah</Button>}>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <Card fill tint="coral" art="koper" title="Rencana perjalanan" action={<Button variant="soft" onClick={() => openPlan(null)} icon={<Plus size={18} />}>Tambah</Button>}>
             {data.travelPlans.length ? (
               <ul className="grid gap-4 xl:grid-cols-2">
                 {data.travelPlans.map((plan) => <li key={plan.id}><PlanTicket plan={plan} now={data.now} onEdit={() => openPlan(plan)} onDelete={() => removePlan(plan)} /></li>)}
@@ -64,8 +64,8 @@ function Home({ user }: { user: User }) {
             ) : <EmptyState art="rencana" title="Belum ada rencana" action={<Button onClick={() => openPlan(null)}>Buat rencana</Button>}>Simpan tujuan dan jam berangkat, lalu cek kondisinya menjelang jalan.</EmptyState>}
           </Card>
 
-          <div className="space-y-8">
-            <Card tint="sun" art="bintang" title="Kota favorit" action={data.favorites.length ? <Link href="/favorites" className="flex min-h-11 items-center text-sm font-semibold text-brand-deep hover:underline">Kelola</Link> : null}>
+          <div className="flex flex-col gap-8">
+            <Card fill tint="sun" art="bintang" title="Kota favorit" action={data.favorites.length ? <Link href="/favorites" className="flex min-h-11 items-center text-sm font-semibold text-brand-deep hover:underline">Kelola</Link> : null}>
               {data.favorites.length ? (
                 <ul className="-mx-2">
                   {data.favorites.map((item) => (

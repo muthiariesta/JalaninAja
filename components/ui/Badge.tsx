@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Tone } from "@/lib/report-meta";
+import type { Tone } from "@/lib/tone";
 import { cn } from "@/lib/cn";
 
 const TONE: Record<Tone, string> = {

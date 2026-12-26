@@ -8,7 +8,7 @@ import RoleGate from "@/components/layout/RoleGate";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
-import { Field, Select } from "@/components/ui/Field";
+import Select, { type Option } from "@/components/ui/Select";
 import Pager, { pageOf } from "@/components/ui/Pager";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import StatRow from "@/components/ui/StatRow";
@@ -25,6 +25,7 @@ const SORT = {
   reports: (a: Row, b: Row) => b.reports - a.reports || b.reputation - a.reputation,
   name: (a: Row, b: Row) => a.name.localeCompare(b.name),
 };
+const SORT_OPTIONS: Array<Option<keyof typeof SORT>> = [{ value: "reputation", label: "Reputasi tertinggi" }, { value: "reports", label: "Laporan terbanyak" }, { value: "name", label: "Nama A sampai Z" }];
 const loadWarriors = async () => {
   const [users, applications, reports] = await Promise.all([
     api<{ data: User[] }>("/api/admin/users?status=all"),
@@ -73,7 +74,7 @@ function Warriors() {
                 <ul className="divide-y divide-line">{waiting.map((item) => <PersonRow key={item.id} name={item.name} meta={item.email} note={item.reason}>{review.review("/api/admin/warrior-applications", item.id, item.name)}</PersonRow>)}</ul>
               </Card>
             ) : null}
-            <Card tint="sun" art="helm" title="Daftar Road Warrior" action={<Select aria-label="Urutkan" value={sort} onChange={(event) => { setSort(event.target.value as keyof typeof SORT); setPage(1); }} className="w-52"><option value="reputation">Reputasi tertinggi</option><option value="reports">Laporan terbanyak</option><option value="name">Nama A sampai Z</option></Select>}>
+            <Card tint="sun" art="helm" title="Daftar Road Warrior" action={<Select label="Urutkan" hideLabel value={sort} onChange={(next) => { setSort(next); setPage(1); }} options={SORT_OPTIONS} className="w-52" />}>
               {warriors.length ? (
                 <ul className="divide-y divide-line">
                   {pageOf(warriors, page, SIZE).map((user) => <PersonRow key={user.id} name={user.name} avatar={user.avatar} meta={<>@{user.username}, {user.email}<br />{user.city || "Kota belum diisi"}, {user.reputation} poin, {user.reports} laporan, sejak {formatDate(user.created_at)}</>}><Button variant="danger-soft" onClick={() => review.revoke(user.id, user.name)}>Cabut akses</Button></PersonRow>)}
@@ -85,7 +86,7 @@ function Warriors() {
           <Card tint="lilac" art="piala" title="Angkat Traveler" description="Jadikan Traveler aktif sebagai Road Warrior tanpa menunggu pengajuan.">
             {travelers.length ? (
               <div className="space-y-4">
-                <Field label="Traveler"><Select value={candidate} onChange={(event) => setCandidate(event.target.value)}><option value="">Pilih nama</option>{travelers.map((user) => <option key={user.id} value={user.id}>{user.name}, {user.city || "tanpa kota"} ({user.reputation} poin)</option>)}</Select></Field>
+                <Select label="Traveler" value={candidate} onChange={setCandidate} placeholder="Pilih nama" options={travelers.map((user) => ({ value: String(user.id), label: user.name, hint: `${user.city || "Tanpa kota"}, ${user.reputation} poin` }))} />
                 <Button className="w-full" disabled={!candidate} onClick={promote}>Angkat jadi Road Warrior</Button>
               </div>
             ) : <p className="text-sm text-ink-2">Belum ada Traveler aktif.</p>}

@@ -19,6 +19,7 @@ import { useNotice } from "@/hooks/useNotice";
 import { api } from "@/lib/api";
 import type { Report, User } from "@/lib/db";
 import { countBy, formatDate, formatDay, toDateInput } from "@/lib/format";
+import { statusParts } from "@/lib/report-meta";
 
 const loadAdmin = async () => {
   const [users, reports] = await Promise.all([api<{ data: User[] }>("/api/admin/users?status=all"), api<{ data: Report[] }>("/api/reports?status=all")]);
@@ -42,17 +43,20 @@ function Admin() {
   const reports = useMemo(() => data?.reports || [], [data]);
 
   const insight = useMemo(() => {
-    const byDay = new Map<string, number>();
+    const byDayStatus = new Map<string, number>();
     const byCityDay = new Map<string, number>();
     reports.forEach((report) => {
       const day = toDateInput(new Date(report.reported_at));
-      byDay.set(day, (byDay.get(day) || 0) + 1);
+      byDayStatus.set(`${day}|${report.status}`, (byDayStatus.get(`${day}|${report.status}`) || 0) + 1);
       byCityDay.set(`${report.city}|${day}`, (byCityDay.get(`${report.city}|${day}`) || 0) + 1);
     });
     const topCities = countBy(reports, (report) => report.city).slice(0, 6);
     const days = weekEnding(new Date(`${heatmapEnd}T12:00:00`));
     return {
-      week: weekEnding(new Date()).map(({ key, label }) => ({ id: key, label, full: label, value: byDay.get(key) || 0 })),
+      week: weekEnding(new Date()).map(({ key, label }) => {
+        const parts = statusParts((status) => byDayStatus.get(`${key}|${status}`) || 0);
+        return { id: key, label, full: label, value: parts.reduce((sum, part) => sum + part.value, 0), parts };
+      }),
       topCities,
       heatmap: { days, rows: topCities.map(({ label }) => ({ label, values: days.map(({ key }) => byCityDay.get(`${label}|${key}`) || 0) })) },
     };
@@ -82,17 +86,17 @@ function Admin() {
             </ul>
           </Card>
         ) : null}
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Card tint="coral" art="kalender" title="Laporan 7 hari terakhir"><ColumnChart data={insight.week} unit="laporan" caption="Laporan per hari" /></Card>
-          <Card tint="mint" art="pin" title="Kota teramai"><BarList items={insight.topCities} empty="Belum ada laporan." /></Card>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Card fill tint="coral" art="kalender" title="Laporan 7 hari terakhir"><ColumnChart fill data={insight.week} unit="laporan" caption="Laporan per hari" /></Card>
+          <Card fill tint="mint" art="pin" title="Kota teramai"><BarList fill items={insight.topCities} empty="Belum ada laporan." /></Card>
         </div>
         <Card tint="sky" art="peta" title="Laporan per kota" description="Tujuh hari sampai tanggal yang dipilih." action={<Input type="date" aria-label="Sampai tanggal" value={heatmapEnd} max={toDateInput(new Date())} onChange={(event) => event.target.value && setHeatmapEnd(event.target.value)} className="w-44" />}>
           <Heatmap {...insight.heatmap} />
         </Card>
-        <div className="grid items-start gap-8 md:grid-cols-3">
-          <Card tint="lilac" title="Peran"><BarList items={[{ label: "Traveler", value: active.filter((user) => user.role === "traveler").length }, { label: "Road Warrior", value: warriors.length }, { label: "Superadmin", value: active.filter((user) => user.role === "superadmin").length }]} /></Card>
-          <Card tint="sun" title="Domisili"><BarList items={countBy(active, (user) => user.city || "Belum diisi").slice(0, 5)} /></Card>
-          <Card tint="mint" title="Teraktif"><BarList empty="Belum ada laporan dari Road Warrior." items={warriors.map((user) => ({ label: user.name, value: reports.filter((report) => report.user_id === user.id).length, detail: `${user.reputation} poin` })).sort((a, b) => b.value - a.value).slice(0, 5)} /></Card>
+        <div className="grid gap-8 md:grid-cols-3">
+          <Card fill tint="lilac" title="Peran"><BarList items={[{ label: "Traveler", value: active.filter((user) => user.role === "traveler").length }, { label: "Road Warrior", value: warriors.length }, { label: "Superadmin", value: active.filter((user) => user.role === "superadmin").length }]} /></Card>
+          <Card fill tint="sun" title="Domisili"><BarList items={countBy(active, (user) => user.city || "Belum diisi").slice(0, 5)} /></Card>
+          <Card fill tint="mint" title="Teraktif"><BarList empty="Belum ada laporan dari Road Warrior." items={warriors.map((user) => ({ label: user.name, value: reports.filter((report) => report.user_id === user.id).length, detail: `${user.reputation} poin` })).sort((a, b) => b.value - a.value).slice(0, 5)} /></Card>
         </div>
       </Sheet>
       {review.view}

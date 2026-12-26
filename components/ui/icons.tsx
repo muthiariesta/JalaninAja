@@ -1,5 +1,5 @@
 import {
-  ArrowRight as PhArrowRight, ArrowsClockwise, Camera as PhCamera, CaretDown, CaretLeft, CaretRight, Check as PhCheck, CircleNotch, Crosshair, Eye as PhEye, EyeSlash,
+  ArrowRight as PhArrowRight, ArrowsClockwise, Camera as PhCamera, CaretDown, CaretLeft, CaretRight, Check as PhCheck, CircleNotch, Clock as PhClock, Flag as PhFlag, Crosshair, Eye as PhEye, EyeSlash,
   MagnifyingGlass, MapPin as PhMapPin, PencilSimple, Plus as PhPlus, SignOut, Star as PhStar, ThumbsDown as PhThumbsDown, ThumbsUp as PhThumbsUp, Trash, X as PhX,
 } from "@phosphor-icons/react/ssr";
 import type { Icon, IconProps, IconWeight } from "@phosphor-icons/react";
@@ -14,6 +14,8 @@ export const ChevronDown = make(CaretDown);
 export const ChevronLeft = make(CaretLeft);
 export const ChevronRight = make(CaretRight);
 export const Check = make(PhCheck);
+export const Clock = make(PhClock);
+export const Flag = make(PhFlag, "fill");
 export const Spinner = make(CircleNotch);
 export const Locate = make(Crosshair);
 export const Eye = make(PhEye, "fill");
