@@ -33,7 +33,7 @@ def drops(pts,c='sky2',s=1):
     for x,z in pts: lathe([(.0,.2),(.03,.15),(.075,.03),(.09,-.05),(.07,-.12),(.03,-.15),(0,-.155)][::-1],c,(x,-.1,z)).scale=(s,)*3
 def star(r,c,t=.34,cz=0,y=0,inner=.56,bev=.13):
     solid([((r if i%2==0 else r*inner)*math.cos(R(90+36*i)),cz+(r if i%2==0 else r*inner)*math.sin(R(90+36*i))) for i in range(10)][::-1],t,c,y,bev)
-def icon(k,out,q=1):
+def icon(k,out,q=1,spin=0,bob=0):
     reset();world('#CFE4FF','#FFF1DC',1.0);sun((46,14,-30),3.3,ang=10)
     if k=='tetes':
         lathe([(0,1.28),(.05,1.2),(.16,.98),(.36,.62),(.56,.26),(.66,-.06),(.62,-.36),(.46,-.6),(.24,-.72),(0,-.75)][::-1],'sky2');face(0,-.66,-.08,1.15);ball((-.3,-.5,.34),.08,'white',(.7,.4,1.4))
@@ -132,8 +132,8 @@ def icon(k,out,q=1):
             ball((0,.1,.72),.42,'#3A2A2A')
         if n==6: ball((0,.08,.34),.7,'sun',(1.03,1,.95));ball((0,-.04,.1),.61,skin,(1,1.06,.86));box((0,-.6,.42),(.9,.28,.1),'sun2',.05,(14,0,0))
         face(0,{6:-.66,2:-.6}.get(n,-.6),.12,1.15)
-    if k=='angkot': kit.angkot((0,0),0,s=1.35,z=-.6)
-    if k=='motor': kit.motor((0,0),0,'orange','blue','yellow',1.55,z=-.85)
+    if k=='angkot': kit.angkot((0,0),0,s=1.35,z=-.6,spin=spin,bob=bob)
+    if k=='motor': kit.motor((0,0),0,'orange','blue','yellow',1.5,z=-.92,spin=spin,bob=bob)
     if k=='bus': kit.bus((0,0),0,s=.82,z=-.5)
     if k=='logo':
         P=[(.5,0,1.0),(.5,0,.45),(.5,0,-.15),(.42,0,-.72),(-.05,0,-.98),(-.5,0,-.72),(-.58,0,-.42)]
@@ -146,7 +146,11 @@ def icon(k,out,q=1):
 ALL='tetes kincir teropong uv w-cerah w-malam w-awan w-cerah-awan w-hujan w-petir w-kabut rumah pin peta helm perisai toa sirene jam lampu daun piala bintang koper papan centang silang orang kalender pintu logo angkot motor bus ava1 ava2 ava3 ava4 ava5 ava6'.split()
 if __name__=='__main__':
     q=float(sys.argv[1]);dst=sys.argv[2]
-    for k in (sys.argv[3:] or ALL):
-        try: icon(k,f'{dst}/ikon-{k}.png',q)
-        except Exception as e:
-            import traceback;traceback.print_exc();print('GAGAL',k)
+    if sys.argv[3:4]==['jalan']:  # ikon kendaraan yang rodanya berputar
+        for k in('motor','angkot'):
+            for i in range(6): icon(k,f'{dst}/jalan-{k}-{i:02d}.png',q,12*i,.012*math.sin(i/6*math.tau))
+    else:
+        for k in (sys.argv[3:] or ALL):
+            try: icon(k,f'{dst}/ikon-{k}.png',q)
+            except Exception:
+                import traceback;traceback.print_exc();print('GAGAL',k)

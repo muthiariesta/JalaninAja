@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import RoadTraffic from "@/components/layout/RoadTraffic";
 import SceneBackdrop from "@/components/layout/SceneBackdrop";
 import Art, { type ArtName } from "@/components/ui/Art";
 import { SCENES, type SceneName } from "@/lib/scene";
@@ -9,7 +10,7 @@ type Props = { title: ReactNode; description?: ReactNode; action?: ReactNode };
 const CURVE = "M0 78C18 62 30 62 50 78S82 94 100 78";
 const MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='${CURVE}V0H0Z'/></svg>`)}")`;
 
-/** Kepala halaman berwarna yang tepinya jalan raya. Dua kendaraan ada di puncak dan lembah lengkungnya. */
+/** Kepala halaman berwarna yang tepinya jalan raya. Motor dan angkotnya berjalan mengikuti lengkung itu. */
 export default function PageHeader({ title, description, action, tint, art }: Props & { tint: Tint; art: [ArtName, ArtName, ArtName] }) {
   return (
     <div className={cn("relative isolate overflow-x-clip", TINT[tint])}>
@@ -21,8 +22,7 @@ export default function PageHeader({ title, description, action, tint, art }: Pr
         <path d={CURVE} stroke="#7382ab" strokeWidth="32" vectorEffect="non-scaling-stroke" />
         <path d={CURVE} stroke="#fff3cf" strokeWidth="3" strokeDasharray="16 14" vectorEffect="non-scaling-stroke" />
       </svg>
-      <Art name="angkot" className="absolute top-[66%] left-[24.25%] hidden size-24 -translate-x-1/2 -translate-y-[72%] md:block" />
-      <Art name="motor" className="absolute top-[90%] left-[75.75%] size-20 -translate-x-1/2 -translate-y-[78%] md:size-22" />
+      <RoadTraffic />
       <div className="page relative flex min-h-[23rem] items-start justify-between pt-7 pb-28 md:min-h-96 md:pt-12">
         <div className="max-w-[calc(100%-7rem)] md:max-w-lg">
           <h1 className="text-[2.1rem] leading-[1.05] md:text-5xl">{title}</h1>

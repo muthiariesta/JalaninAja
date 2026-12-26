@@ -1,0 +1,178 @@
+{
+ "angkot-cerah": {
+  "left": 42.731,
+  "top": 77.0,
+  "width": 14.213,
+  "height": 23.0,
+  "w": 307,
+  "h": 207
+ },
+ "angkot-hujan": {
+  "left": 42.176,
+  "top": 77.0,
+  "width": 15.046,
+  "height": 23.0,
+  "w": 325,
+  "h": 207
+ },
+ "angkot-malam": {
+  "left": 41.759,
+  "top": 77.0,
+  "width": 13.796,
+  "height": 23.0,
+  "w": 298,
+  "h": 207
+ },
+ "awan-badai": {
+  "left": 44.306,
+  "top": 5.889,
+  "width": 11.296,
+  "height": 12.889,
+  "w": 244,
+  "h": 116
+ },
+ "awan-cerah": {
+  "left": 44.306,
+  "top": 5.889,
+  "width": 11.296,
+  "height": 12.889,
+  "w": 244,
+  "h": 116
+ },
+ "awan-hujan": {
+  "left": 44.306,
+  "top": 5.889,
+  "width": 11.296,
+  "height": 12.889,
+  "w": 244,
+  "h": 116
+ },
+ "awan-malam": {
+  "left": 44.306,
+  "top": 5.889,
+  "width": 11.296,
+  "height": 12.889,
+  "w": 244,
+  "h": 116
+ },
+ "bus-cerah": {
+  "left": 41.574,
+  "top": 74.111,
+  "width": 18.75,
+  "height": 21.0,
+  "w": 405,
+  "h": 189
+ },
+ "bus-hujan": {
+  "left": 40.88,
+  "top": 74.111,
+  "width": 19.444,
+  "height": 25.889,
+  "w": 420,
+  "h": 233
+ },
+ "bus-malam": {
+  "left": 39.444,
+  "top": 74.111,
+  "width": 18.333,
+  "height": 19.333,
+  "w": 396,
+  "h": 174
+ },
+ "mobil-cerah": {
+  "left": 44.213,
+  "top": 81.111,
+  "width": 11.667,
+  "height": 15.444,
+  "w": 252,
+  "h": 139
+ },
+ "mobil-hujan": {
+  "left": 43.657,
+  "top": 81.111,
+  "width": 12.361,
+  "height": 18.889,
+  "w": 267,
+  "h": 170
+ },
+ "mobil-malam": {
+  "left": 43.981,
+  "top": 81.111,
+  "width": 10.556,
+  "height": 15.0,
+  "w": 228,
+  "h": 135
+ },
+ "motor-cerah": {
+  "left": 44.815,
+  "top": 70.222,
+  "width": 11.25,
+  "height": 29.778,
+  "w": 243,
+  "h": 268
+ },
+ "motor-hujan": {
+  "left": 44.398,
+  "top": 70.222,
+  "width": 11.204,
+  "height": 29.778,
+  "w": 242,
+  "h": 268
+ },
+ "motor-malam": {
+  "left": 42.639,
+  "top": 70.222,
+  "width": 11.667,
+  "height": 29.778,
+  "w": 252,
+  "h": 268
+ },
+ "sedan-cerah": {
+  "left": 44.63,
+  "top": 78.889,
+  "width": 11.296,
+  "height": 15.111,
+  "w": 244,
+  "h": 136
+ },
+ "sedan-hujan": {
+  "left": 44.167,
+  "top": 78.889,
+  "width": 12.037,
+  "height": 18.556,
+  "w": 260,
+  "h": 167
+ },
+ "sedan-malam": {
+  "left": 44.398,
+  "top": 78.889,
+  "width": 10.694,
+  "height": 14.889,
+  "w": 231,
+  "h": 134
+ },
+ "hero": {
+  "left": 12.932,
+  "top": 35.317,
+  "width": 80.799,
+  "height": 43.122,
+  "w": 781,
+  "h": 326
+ },
+ "masuk": {
+  "left": 8.392,
+  "top": 33.371,
+  "width": 76.245,
+  "height": 47.184,
+  "w": 467,
+  "h": 289
+ },
+ "daftar": {
+  "left": 10.862,
+  "top": 42.89,
+  "width": 79.128,
+  "height": 37.025,
+  "w": 483,
+  "h": 226
+ }
+}

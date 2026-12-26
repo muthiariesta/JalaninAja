@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import Art, { type ArtName } from "@/components/ui/Art";
 import { ButtonLink } from "@/components/ui/Button";
+import LiveArt from "@/components/ui/LiveArt";
 import CitySearch from "@/components/forms/CitySearch";
 import WeatherDemo from "@/components/landing/WeatherDemo";
 import ReportArt from "@/components/reports/ReportArt";
@@ -32,7 +32,7 @@ export default function LandingPage() {
               {CITIES.map((city) => <Link key={city} href={`/dashboard?city=${city}`} className="flex min-h-11 items-center rounded-full bg-white/75 px-4 text-sm font-semibold hover:bg-sun">{city}</Link>)}
             </div>
           </div>
-          <Image src="/ilustrasi/hero.webp" alt="Miniatur kota dengan Gedung Sate, angkot, bus, dan pengendara motor" width={1800} height={1400} priority sizes="(min-width: 1024px) 760px, 115vw" className="relative z-10 -mx-[9%] mt-2 h-auto w-[118%] max-w-none lg:mx-0 lg:mt-0 lg:-mr-6 lg:w-[calc(100%+1.5rem)]" />
+          <LiveArt name="hero" alt="Miniatur kota dengan Gedung Sate, angkot, bus, dan pengendara motor" priority sizes="(min-width: 1024px) 760px, 115vw" className="relative z-10 -mx-[9%] mt-2 w-[118%] max-w-none lg:mx-0 lg:mt-0 lg:-mr-6 lg:w-[calc(100%+1.5rem)]" />
         </div>
       </section>
 
@@ -55,7 +55,7 @@ export default function LandingPage() {
       </section>
 
       <section className="page grid items-center gap-10 pb-12 md:grid-cols-2 md:pb-20">
-        <Image src="/ilustrasi/daftar.webp" alt="Angkot hijau melintas di depan warung dan ruko" width={1200} height={1200} sizes="(min-width: 768px) 560px, 90vw" className="mx-auto h-auto w-full max-w-lg" />
+        <LiveArt name="daftar" alt="Angkot hijau melintas di depan warung dan ruko" sizes="(min-width: 768px) 560px, 90vw" className="mx-auto w-full max-w-lg" />
         <div>
           <h2 className="text-4xl leading-[1.05] md:text-5xl">Dicek orang yang tahu jalannya</h2>
           <div className="relative mt-8">

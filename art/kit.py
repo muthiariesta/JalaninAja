@@ -86,12 +86,19 @@ def ribbon(path,w,c,z,h=.02,parent=None,**k):
     for i in range(N-1): f+=[(i,N+i,N+i+1,i+1),(i,i+1,2*N+i+1,2*N+i),(N+i,3*N+i,3*N+i+1,N+i+1)]
     f+=[(0,2*N,3*N,N),(N-1,2*N-1,4*N-1,3*N-1)]
     return mesh(v,f,c,smooth=False,parent=parent,**k)
-def road(P,w=1.5,z=.0,parent=None,dash=True):
+def road(P,w=1.5,z=.0,parent=None,dash=True,shift=0,base=True):
     P=cat([Vector(p) for p in P])
-    ribbon(P,w+.42,'walk',z,.05,parent);ribbon(P,w,'road',z,.065,parent,rough=.8)
+    if base: ribbon(P,w+.42,'walk',z,.05,parent);ribbon(P,w,'road',z,.065,parent,rough=.8)
     if dash:
-        d=0;seg=[];on=True;last=P[0]
-        for p in P:
+        d=0;seg=[];on=True;last=P[0];D=P
+        if shift:  # garis putus-putus bergeser mundur untuk animasi
+            k=.76*(1-shift);t=0
+            for i in range(1,len(P)):
+                t+=(P[i]-P[i-1]).length
+                if t>=k: D=P[i:];break
+            if k>.42: ribbon([q for i,q in enumerate(P) if sum((P[j]-P[j-1]).length for j in range(1,i+1))<k-.34 or i<2],.075,'line',z,.078,parent)
+            last=D[0]
+        for p in D:
             d+=(p-last).length;last=p
             if on:seg.append(p)
             if d>(.42 if on else .34):
@@ -213,15 +220,16 @@ def gedungsate(p,rot=0,s=1,lit=0,parent=None):
     for x in(-.24,0,.24): box((x,-.48,2.22),(.13,.04,.3),'winlit' if lit else 'win',.01,parent=g,emit=e)
     return g
 # ---------- kendaraan (menghadap +x)
-def wheel(g,x,y,r=.13,w=.1):
+def wheel(g,x,y,r=.13,w=.1,spin=0):
+    for a in range(0,360,72): cyl((x+r*.33*math.cos(R(a-spin)),y+math.copysign(w*.5+.012,y),r+r*.33*math.sin(R(a-spin))),r*.075,.02,'dark',rot=(90,0,0),parent=g,bev=0,n=12)
     cyl((x,y,r),r,w,'tire',rot=(90,0,0),parent=g,bev=.03,rough=.8);cyl((x,y*1.0+(.02 if y>0 else -.02),r),r*.5,w,'metal',rot=(90,0,0),parent=g,bev=.01)
 def body(g,prof,w,c,z=0,bev=.07):
     n=len(prof);v=[(x,-w/2,y) for x,y in prof]+[(x,w/2,y) for x,y in prof]
     return mesh(v,[tuple(range(n)),tuple(range(n,2*n))[::-1]]+[(i,n+i,n+(i+1)%n,(i+1)%n) for i in range(n)],c,bev=bev,seg=5,parent=g,rough=.32)
 def lights(g,x,y,z,xb):
     for q in(-1,1): cyl((x,q*y,z),.055,.04,'winlit',rot=(0,90,0),parent=g,bev=.01,emit=1.5);box((xb,q*y,z),(.03,.1,.08),'red',.01,parent=g,emit=.4)
-def angkot(p,rot=0,c='angkot',s=1,z=.07,parent=None):
-    g=grp((p[0],p[1],z),rot,s,parent);w=.62
+def angkot(p,rot=0,c='angkot',s=1,z=.07,parent=None,spin=0,bob=0):
+    root=grp((p[0],p[1],z),rot,s,parent);g=grp((0,0,bob),0,1,root);w=.62
     body(g,[(-.68,.14),(.62,.14),(.72,.22),(.72,.42),(.6,.5),(.44,.86),(.36,.92),(-.62,.92),(-.7,.85),(-.7,.2)],w,c)
     box((0,0,.42),(1.41,w+.012,.07),'yellow',.01,parent=g)
     for q in(-1,1):
@@ -231,8 +239,8 @@ def angkot(p,rot=0,c='angkot',s=1,z=.07,parent=None):
     box((.73,0,.2),(.07,w*.96,.1),'dark',.02,parent=g);box((-.71,0,.2),(.07,w*.96,.1),'dark',.02,parent=g);lights(g,.725,.22,.36,-.715)
     box((.1,0,.97),(.42,.3,.1),'white',.03,parent=g);box((.1,0,.97),(.43,.2,.05),'blue',.01,parent=g)
     for x in(-.42,.42):
-        for y in(-.29,.29): wheel(g,x,y)
-    return g
+        for y in(-.29,.29): wheel(root,x,y,spin=spin)
+    return root
 def car(p,rot=0,c='blue',s=1,z=.07,parent=None):
     g=grp((p[0],p[1],z),rot,s,parent);w=.62
     body(g,[(-.66,.14),(.66,.14),(.72,.24),(.68,.42),(-.7,.45),(-.72,.24)],w,c,bev=.08);body(g,[(-.56,.42),(.36,.42),(.14,.76),(-.4,.77)],w*.88,'glass',bev=.05)
@@ -249,20 +257,51 @@ def bus(p,rot=0,c='blue',s=1,z=.07,parent=None):
     for x in(-.75,.75):
         for y in(-.34,.34): wheel(g,x,y,.15)
     return g
-def motor(p,rot=0,c='orange',helm='blue',jack='blue',s=1,z=.07,parent=None,box_c=None,pose=True):
-    g=grp((p[0],p[1],z),rot,s,parent)
-    for x in(-.33,.35): torus((x,0,.17),.13,.05,'tire',(90,0,0),g);cyl((x,0,.17),.07,.05,'metal',rot=(90,0,0),parent=g,bev=.01)
-    body(g,[(-.42,.3),(-.12,.2),(.12,.18),(.2,.24),(.3,.52),(.24,.56),(.1,.3),(-.05,.3),(-.12,.4),(-.46,.44)],.17,c,bev=.045)
-    box((-.24,0,.46),(.42,.17,.07),'navy',.03,parent=g);tube([(.36,0,.17),(.27,0,.5),(.23,0,.66)],.025,'metal',g);tube([(.21,-.2,.68),(.25,0,.66),(.21,.2,.68)],.02,'dark',g)
-    body(g,[(.27,.5),(.34,.54),(.3,.68),(.22,.66)],.15,c,bev=.03);ball((.33,0,.6),.045,'winlit',parent=g,emit=2)
-    ball((.35,0,.31),.12,c,(1.1,.55,.45),g)
+def limb(pts,rad,c,parent=None,sy=1,**k):
+    """Tabung lentur dengan tebal berbeda di tiap titik, untuk badan, lengan, dan kaki."""
+    cu=bpy.data.curves.new('t','CURVE');cu.dimensions='3D';cu.bevel_depth=1;cu.bevel_resolution=8;cu.use_fill_caps=True;cu.resolution_u=20
+    sp=cu.splines.new('NURBS');sp.points.add(len(pts)-1);sp.use_endpoint_u=True;sp.order_u=min(4,len(pts))
+    for q,p,r in zip(sp.points,pts,rad): q.co=(p[0],p[1]/sy,p[2],1);q.radius=r
+    o=bpy.data.objects.new('t',cu);bpy.context.collection.objects.link(o);o.scale=(1,sy,1)
+    return fin(o,c,parent=parent,smooth=False,**k)
+def cut(o,c,op='DIFFERENCE'):
+    m=o.modifiers.new('c','BOOLEAN');m.object=c;m.operation=op;m.solver='EXACT';c.hide_render=True;return o
+def rim(g,x,spin=0,r=.13):
+    """Ban dengan velg berjari lima supaya putarannya kelihatan."""
+    w=grp((x,0,.17),0,1,g);w.rotation_euler=(0,R(spin),0)
+    torus((0,0,0),r,.047,'tire',(90,0,0),w,rough=.8);torus((0,0,0),r-.045,.014,'metal',(90,0,0),w,rough=.25);cyl((0,0,0),.03,.09,'metal',rot=(90,0,0),parent=w,bev=.008,rough=.25)
+    for a in range(0,360,72): box((.045*math.cos(R(a)),0,.045*math.sin(R(a))),(.08,.04,.02),'metal',.006,(0,-a,0),w,rough=.25)
+def person(g,helm,jack,y=0,x=0):
+    """Pengendara: badan, leher, wajah, dan helm menyambung."""
+    limb([(x-.2,0,.5),(x-.21,0,.62),(x-.15,0,.76),(x-.11,0,.88)],[.115,.112,.128,.085],jack,g,1.28)
+    limb([(x-.115,0,.84),(x-.075,0,.99)],[.058,.052],'skin',g);torus((x-.105,0,.895),.066,.024,jack,(0,18,0),g)
+    box((x-.335,0,.745),(.15,.23,.27),helm,.05,(0,16,0),g,rough=.4);box((x-.405,0,.7),(.05,.17,.12),'white',.02,(0,16,0),g)
+    for q in(-1,1): tube([(x-.27,q*.09,.86),(x-.13,q*.115,.93),(x-.02,q*.115,.82),(x-.06,q*.13,.68)],.016,helm,g)
+    ball((x-.04,0,1.055),.118,'skin',(1,.94,1.1),g)
+    h=ball((x-.06,0,1.095),.163,helm,(1.06,.98,.96),g,rough=.18);cut(h,ball((x+.1,0,1.035),.142,helm,(1,.86,1.02),g))
+    torus((x-.06,0,1.1),.158,.012,'white',(90,0,0),g,rough=.2)
+    v=ball((x-.05,0,1.095),.168,'navy',(1.07,.95,.95),g,rough=.06);cut(v,box((x+.13,0,1.125),(.2,.3,.052),'navy',0,parent=g),'INTERSECT')
+    for q in(-1,1):
+        ball((x+.072,q*.045,1.062),.014,'#26304F',(.6,1,1.35),g,seg=16)
+        tube([(x-.06,q*.105,1.02),(x-.02,q*.075,.95),(x+.005,0,.93)],.011,'navy',g)
+    ball((x+.082,0,1.032),.016,'skin',parent=g,seg=16);tube([(x+.064,-.024,1.0),(x+.072,0,.992),(x+.064,.024,1.0)],.006,'#8F4A35',g)
+def motor(p,rot=0,c='orange',helm='blue',jack='blue',s=1,z=.07,parent=None,box_c=None,pose=True,spin=0,bob=0):
+    g=grp((p[0],p[1],z),rot,s,parent);rim(g,-.35,spin);rim(g,.37,spin);u=grp((0,0,bob),0,1,g)
+    # rangka belakang, lantai pijakan, dan tameng depan
+    body(u,[(-.52,.36),(-.44,.27),(-.16,.23),(-.08,.2),(.14,.19),(.2,.23),(.12,.27),(-.06,.28),(-.12,.42),(-.5,.47)],.17,c,bev=.045)
+    body(u,[(.13,.21),(.22,.22),(.33,.56),(.35,.69),(.27,.7),(.2,.46)],.2,c,bev=.045);body(u,[(.19,.3),(.225,.3),(.275,.55),(.24,.55)],.215,'white',bev=.012)
+    limb([(-.5,0,.5),(-.32,0,.49),(-.12,0,.45)],[.045,.052,.04],'navy',u,1.9)
+    tube([(.37,0,.17),(.33,0,.36),(.3,0,.66)],.028,'metal',u,rough=.3);limb([(.22,0,.34),(.36,0,.37),(.5,0,.27)],[.03,.045,.022],c,u,1.7)
+    tube([(.2,-.23,.74),(.27,-.1,.735),(.27,.1,.735),(.2,.23,.74)],.017,'dark',u);box((.3,0,.715),(.13,.19,.1),c,.04,(0,-18,0),u);ball((.362,0,.7),.052,'winlit',(.5,1.15,.8),u,emit=1.6)
+    for q in(-1,1):
+        cyl((.195,q*.215,.742),.026,.085,'navy',rot=(90,0,0),parent=u,bev=.008);tube([(.25,q*.15,.74),(.235,q*.2,.86)],.009,'dark',u);ball((.23,q*.215,.875),.042,'dark',(.3,1.1,.72),u,seg=20)
+    cyl((-.38,-.125,.2),.035,.34,'metal',rot=(0,83,0),parent=u,bev=.012,rough=.25);ball((-.53,0,.42),.034,'red',(.5,1.9,.8),u,emit=.5);box((-.55,0,.33),(.012,.13,.07),'white',.004,(0,14,0),u)
     if pose:
-        tube([(-.2,0,.48),(-.18,0,.66),(-.1,0,.84)],.115,jack,g);ball((-.05,0,1.05),.115,'skin',parent=g)
-        ball((-.06,0,1.09),.15,helm,(1.05,1,1),g);box((.05,0,1.06),(.1,.2,.1),'navy',.04,parent=g,rough=.15)
+        person(u,helm,jack)
         for q in(-1,1):
-            tube([(-.1,q*.1,.8),(.02,q*.19,.66),(.2,q*.17,.7)],.042,jack,g);ball((.2,q*.17,.7),.045,'skin',parent=g)
-            tube([(-.2,q*.08,.48),(.06,q*.12,.47),(.06,q*.12,.24)],.055,'navy',g);box((.1,q*.12,.21),(.16,.08,.06),'white',.025,parent=g)
-    if box_c: box((-.48,0,.62),(.26,.28,.26),box_c,.04,parent=g)
+            limb([(-.12,q*.135,.84),(-.075,q*.215,.7),(.02,q*.225,.65),(.17,q*.205,.735)],[.062,.052,.044,.036],jack,u);ball((.193,q*.208,.75),.04,'skin',(1.05,1.1,.9),u,seg=20)
+            limb([(-.2,q*.075,.52),(-.02,q*.11,.56),(.12,q*.115,.52),(.085,q*.115,.28)],[.085,.076,.062,.045],'navy',u);limb([(.05,q*.115,.232),(.1,q*.115,.236),(.18,q*.118,.222)],[.036,.038,.03],'white',u)
+    if box_c: box((-.5,0,.68),(.27,.3,.28),box_c,.04,parent=u);box((-.5,0,.79),(.28,.31,.02),'white',.008,parent=u)
     return g
 # ---------- jalan & penanda
 def lamp(p,rot=0,on=0,parent=None,s=1):
@@ -320,6 +359,13 @@ def camera(pos,look,lens=60,ortho=None,shift=(0,0)):
     c=bpy.data.cameras.new('c');c.lens=lens;c.shift_x,c.shift_y=shift
     if ortho:c.type='ORTHO';c.ortho_scale=ortho
     o=bpy.data.objects.new('c',c);bpy.context.collection.objects.link(o);o.location=pos;o.rotation_euler=(Vector(look)-Vector(pos)).to_track_quat('-Z','Y').to_euler();bpy.context.scene.camera=o
+def gabung(objs):
+    """Terapkan semua modifier dan satukan jadi satu mesh supaya render berulang jauh lebih cepat."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active=objs[0];bpy.ops.object.convert(target='MESH');bpy.ops.object.join();return bpy.context.object
+def catcher(): 
+    o=mesh([(-9,-9,.0),(9,-9,.0),(9,9,.0),(-9,9,.0)],[(0,1,2,3)],'road',smooth=False);o.is_shadow_catcher=True;return o
 def render(path,w,h,spp=64,transparent=True,exp=0):
     s=bpy.context.scene;s.render.engine='CYCLES';cy=s.cycles;cy.device='CPU';cy.samples=spp;cy.use_adaptive_sampling=True;cy.adaptive_threshold=.03;cy.use_denoising=True;cy.denoiser='OPENIMAGEDENOISE';cy.max_bounces=6;cy.diffuse_bounces=3;cy.glossy_bounces=2;cy.transparent_max_bounces=8
     cy.caustics_reflective=cy.caustics_refractive=False

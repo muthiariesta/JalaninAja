@@ -130,6 +130,77 @@ dialog[open] { animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .map-pin img { width: 38px; height: 38px; object-fit: contain; }
 .map-pin.is-active, .map-pin:hover { transform: scale(1.16); }
 
+/* Pemandangan bergerak. Panggung meniru object-fit: cover supaya semua lapisan tetap sejajar. */
+.scene { container-type: size; }
+.scene-stage { position: absolute; bottom: 0; left: calc((100cqw - max(100cqw, 240cqh)) * 0.5); width: max(100cqw, 240cqh); aspect-ratio: 12 / 5; container-type: inline-size; }
+.scene-mover { position: absolute; left: 0; transform: translateX(calc(var(--rest) * 1cqw)); will-change: transform; animation-timing-function: linear; animation-iteration-count: infinite; }
+.scene-mover img { display: block; width: 100%; height: auto; max-width: none; }
+.scene-rain { position: absolute; inset: -40% -20% 0; transform: rotate(10deg); overflow: hidden; }
+.scene-rain::before { content: ""; position: absolute; inset: -260px 0 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cpath d='M64 77v21M188 101v27M43 23v21M9 102v28M238 74v32M199 15v23M137 137v25M74 199v22M215 27v24M58 6v33M168 206v24M208 69v23M46 79v24M164 187v33M221 95v21' stroke='%23fff' stroke-opacity='0.75' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); background-size: 260px; }
+.scene-rain-far::before { inset: -180px 0 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cpath d='M122 156v20M72 35v17M225 173v15M90 128v22M233 154v16M89 141v24M183 10v26M101 43v26M246 115v26M112 40v17M64 13v16M37 129v24M20 198v26M102 202v26M231 26v19M56 172v18M189 203v21M231 22v19M237 53v21M75 87v15M55 181v15M229 105v15' stroke='%23fff' stroke-opacity='0.5' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); background-size: 180px; }
+.scene-rain-hard { transform: rotate(19deg); }
+.scene-ripple { position: absolute; width: 2.1cqw; height: 0.62cqw; border: 1.5px solid rgb(255 255 255 / 0.85); border-radius: 50%; opacity: 0; }
+.scene-flash { position: absolute; inset: 0; background: linear-gradient(rgb(235 240 255 / 0.9), transparent 80%); opacity: 0; }
+
+/* Kendaraan di kepala halaman */
+.road-stage { position: absolute; inset: 0; z-index: -10; overflow: clip; container-type: size; }
+.road-ride { position: absolute; top: 0; left: 0; }
+.road-ride img { display: block; max-width: none; width: 5.25rem; height: 5.25rem; margin: -4.1rem 0 0 -2.6rem; }
+.road-motor { transform: translate(75.8cqw, 90cqh); }
+.road-angkot { transform: translate(24.3cqw, 66cqh); }
+.road-angkot img { width: 6rem; height: 6rem; margin: -4.45rem 0 0 -3rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-right, .scene-cloud { animation-name: scene-right; }
+  .scene-left { animation-name: scene-left; }
+  .scene-bob { animation: scene-bob 0.42s ease-in-out infinite alternate; }
+  .scene-rain::before { animation: scene-fall 0.5s linear infinite; }
+  .scene-rain-far::before { animation: scene-fall-far 0.55s linear infinite; }
+  .scene-rain-hard::before { animation-duration: 0.36s; }
+  .scene-ripple { animation: scene-ripple 1.2s ease-out infinite; }
+  .scene-flash { animation: scene-flash 7s linear infinite; }
+  .road-ride { animation: susur 26s linear infinite; }
+  .road-motor { animation-delay: -19s; }
+  .road-angkot { animation-delay: -7.5s; }
+}
+@keyframes scene-right { from { transform: translateX(-24cqw); } to { transform: translateX(104cqw); } }
+@keyframes scene-left { from { transform: translateX(104cqw); } to { transform: translateX(-24cqw); } }
+@keyframes scene-bob { to { transform: translateY(-1.2%); } }
+@keyframes scene-fall { to { transform: translateY(260px); } }
+@keyframes scene-fall-far { to { transform: translateY(180px); } }
+@keyframes scene-ripple { from { opacity: 0.9; transform: scale(0.15); } to { opacity: 0; transform: scale(1.15); } }
+@keyframes scene-flash { 0%, 61%, 69%, 100% { opacity: 0; } 62% { opacity: 0.55; } 64% { opacity: 0.12; } 65.5% { opacity: 0.4; } }
+@keyframes susur {
+  0.0% { transform: translate(-12.0cqw, 88.0cqh) rotate(atan2(-0.850cqh, 1cqw)); }
+  9.7% { transform: translate(0.0cqw, 78.0cqh) rotate(atan2(-0.889cqh, 1cqw)); }
+  13.9% { transform: translate(5.2cqw, 73.7cqh) rotate(atan2(-0.756cqh, 1cqw)); }
+  17.9% { transform: translate(10.2cqw, 70.3cqh) rotate(atan2(-0.594cqh, 1cqw)); }
+  21.7% { transform: translate(15.0cqw, 67.9cqh) rotate(atan2(-0.409cqh, 1cqw)); }
+  25.5% { transform: translate(19.6cqw, 66.5cqh) rotate(atan2(-0.207cqh, 1cqw)); }
+  29.2% { transform: translate(24.2cqw, 66.0cqh) rotate(atan2(0.000cqh, 1cqw)); }
+  33.0% { transform: translate(28.9cqw, 66.5cqh) rotate(atan2(0.202cqh, 1cqw)); }
+  36.9% { transform: translate(33.8cqw, 67.9cqh) rotate(atan2(0.389cqh, 1cqw)); }
+  41.0% { transform: translate(38.8cqw, 70.3cqh) rotate(atan2(0.553cqh, 1cqw)); }
+  45.3% { transform: translate(44.2cqw, 73.7cqh) rotate(atan2(0.690cqh, 1cqw)); }
+  50.0% { transform: translate(50.0cqw, 78.0cqh) rotate(atan2(0.800cqh, 1cqw)); }
+  54.7% { transform: translate(55.8cqw, 82.3cqh) rotate(atan2(0.690cqh, 1cqw)); }
+  59.0% { transform: translate(61.2cqw, 85.7cqh) rotate(atan2(0.553cqh, 1cqw)); }
+  63.1% { transform: translate(66.2cqw, 88.1cqh) rotate(atan2(0.389cqh, 1cqw)); }
+  67.0% { transform: translate(71.1cqw, 89.5cqh) rotate(atan2(0.202cqh, 1cqw)); }
+  70.8% { transform: translate(75.8cqw, 90.0cqh) rotate(atan2(0.000cqh, 1cqw)); }
+  74.5% { transform: translate(80.4cqw, 89.5cqh) rotate(atan2(-0.207cqh, 1cqw)); }
+  78.3% { transform: translate(85.0cqw, 88.1cqh) rotate(atan2(-0.409cqh, 1cqw)); }
+  82.1% { transform: translate(89.8cqw, 85.7cqh) rotate(atan2(-0.594cqh, 1cqw)); }
+  86.1% { transform: translate(94.8cqw, 82.3cqh) rotate(atan2(-0.756cqh, 1cqw)); }
+  90.3% { transform: translate(100.0cqw, 78.0cqh) rotate(atan2(-0.850cqh, 1cqw)); }
+  100.0% { transform: translate(112.0cqw, 68.0cqh) rotate(atan2(-0.850cqh, 1cqw)); }
+}
+
+/* Daftar pilihan */
+.select-list { inset: auto; }
+.select-list:popover-open { animation: select-in 140ms ease-out; }
+@keyframes select-in { from { opacity: 0; transform: translateY(-6px); } }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

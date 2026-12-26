@@ -1,17 +1,21 @@
 import sys;sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from kit import *
 CAM=lambda:camera((0,-19,4.4),(0,0,3.45),33)
-def weather(kind,out,q=1):
-    reset();night=kind.startswith('malam');wet=kind in('hujan','badai','malam-hujan')
+def cahaya(kind):
+    night=kind.startswith('malam')
     if night: world('#3D56A8','#7D8FD0',.62);sun((50,-10,40),1.1,'#A9BEFF',8)
     elif kind=='badai': world('#8FA3C8','#C9D2E4',.75);sun((40,5,-30),1.1,'#DCE6FF',25)
     elif kind=='hujan': world('#B5CDE6','#E3EAF1',.92);sun((40,5,-30),1.5,'#EAF1FF',25)
     elif kind=='berawan': world('#C3DDF5','#F4F0E8',.95);sun((46,6,-34),2.2,'#FFF3DE',14)
     else: world();sun()
+AWAL=(-26,-14,-6,0,6,14,26)
+def weather(kind,out,q=1,part='belakang'):
+    """belakang: kota tanpa kendaraan. depan: tanaman terdekat saja, ditumpuk di atas kendaraan."""
+    reset();night=kind.startswith('malam');wet=kind in('hujan','badai','malam-hujan');cahaya(kind);F=part=='depan'
     lit=.55 if night else 0;on=1 if night else 0
     box((0,8,-.25),(90,34,.5),'grass',0);
     for x,y,r,h,c in((-25,20,9,3.0,'mount2'),(-14,19,9,2.5,'mount'),(-2.5,22,10,4.4,'mount2'),(9.5,20,9,3.6,'mount'),(21,19,9,4.4,'mount2')): mountain((x,y,-.1),r,h,c)
-    road([(-26,-1.2),(-14,-1.2),(-6,-1.0),(0,-1.35),(6,-1.0),(14,-1.25),(26,-1.1)],2.1)
+    road([(x,-1.12) for x in AWAL],2.1)
     Wv=cat([Vector(p) for p in((-26,-4.4),(-7,-4.7),(0,-4.2),(7,-4.8),(26,-4.3))]);ribbon(Wv,3.0,'#E3EDB9',0,.012);ribbon(Wv,2.5,'water',0,.02,rough=.1)
     gedungsate((1.6,4.6),0,1.12,lit=on)
     for x,w,h,c,t,nz in((8.2,1.3,3.6,'wall5','garden',7),(9.8,1.25,4.7,'wall3','tank',9),(11.5,1.3,3.0,'wall4',None,6),(13.3,1.3,4.0,'wall2','garden',7),(15.4,1.3,3.1,'wall3','tank',6),(17.4,1.3,4.2,'wall5',None,8),(19.4,1.3,3.0,'wall4','garden',6)): tower((x,4.2),w,1.1,h,c,0,3,nz,t,lit)
@@ -21,44 +25,56 @@ def weather(kind,out,q=1):
     palm((-1.0,.75),1.25,(.35,0),20);palm((2.6,.7),1.1,(-.25,0),50);palm((-7.9,2.4),.95,(.3,0),10);palm((17.4,-2.6),1.15,(-.3,0),10);palm((7.0,-2.7),1.35,(-.45,0),0);palm((-17.4,2.4),.85,(.2,0),40);palm((11.2,-2.6),1.15,(-.2,0),40)
     for x,y in((-4.6,-2.75),(.3,-2.7),(2.2,-2.75),(5.8,.6),(-3.6,.5),(8.4,-2.7),(-7.7,-2.8),(1.2,1.0),(-11.2,-2.8),(-16,-2.8),(12.6,-2.75),(16,-2.8),(-15.2,.5)): bush((x,y),.95)
     for x in(-14.5,-7.6,-.1,6.4,14.9): lamp((x,.35),-90,on=9 if night else 0,s=1.15)
-    if kind!='badai': motor((-1.7,-1.62),0,'orange','blue','red' if wet else 'yellow',1.3)
-    angkot((3.0,-1.62),0,s=1.25);bus((-4.9,-.62),180,s=1.15);car((-10.6,-1.6),0,'blue',1.15);car((11.8,-.62),180,'orange',1.15)
-    if not wet: car((6.7,-1.55),0,'yellow',1.15)
-    car((1.1,-.72),180,'red',1.15)
-    if kind=='cerah':
-        ball((7.4,13,8.6),1.0,'yellow',emit=1.3);cloud((11.6,11,7.6),1.1);cloud((2.6,11,8.0),.95);cloud((18.5,10,6.6),.95);cloud((-3.4,10,6.5),.6)
-    elif kind=='berawan':
-        ball((6.2,14,8.9),1.0,'yellow',emit=1.2);cloud((7.4,11,7.6),1.4);cloud((1.8,10,7.7),1.15);cloud((12.8,10,7.0),1.2);cloud((18.4,10,7.6),1.1);cloud((-3.6,10,6.5),.8)
-    elif kind in('hujan','badai'):
-        c='#D3DDEC' if kind=='hujan' else '#97A5C6'
-        for x,y,z,s in((-2.6,9,7.0,.95),(2.2,9,7.7,1.2),(7.0,10,7.9,1.55),(12.4,9,7.2,1.35),(17.6,9,7.6,1.4)): cloud((x,y,z),s,c)
-        rain(230 if kind=='hujan' else 320,(-17,17),(-4.5,6),(.2,6.6),L=.42,slant=.12 if kind=='hujan' else .24,r=.014)
-        if kind=='badai': bolt((6.7,8.5,5.6),1.3,0);bolt((12.2,8.5,5.2),1.0,0)
+    if not night and not wet: ball((7.4,13,8.6) if kind=='cerah' else (6.2,14,8.9),1.0,'yellow',emit=1.3)
+    if kind=='badai': bolt((6.7,8.5,5.6),1.3,0);bolt((12.2,8.5,5.2),1.0,0)
+    if wet:
         for x,s in((-6.6,1.1),(-2.9,.8),(4.8,1.2),(.5,.7)): cyl((x,-1.75,.085),.42*s,.012,'water',bev=0,rough=.05).scale=(1.5,.5,1)
-    else:
+    if night:
         ball((7.4,13,8.6),.95,'#FFF1C2',emit=1.5);rn=random.Random(5)
         if kind=='malam':
             for _ in range(70): ball((rn.uniform(-21,21),17,rn.uniform(5.2,11.4)),rn.uniform(.03,.065),'#FFF6D8',emit=4,seg=12)
-            cloud((11.4,11,7.4),1.1,'#A9B8EC');cloud((2.4,11,7.9),.85,'#A9B8EC')
-        else:
-            for x,y,z,s in((-2.6,9,7.0,.95),(2.2,9,7.7,1.2),(7.0,10,7.9,1.55),(12.4,9,7.2,1.35),(17.6,9,7.6,1.4)): cloud((x,y,z),s,'#93A2D6')
-            rain(230,(-17,17),(-4.5,6),(.2,6.6),L=.42)
-    CAM();render(out,int(2160*q),int(900*q),int(20 if q<.6 else 56),exp=.1 if not night else .35)
-def rider(out,q=1):
-    reset();world();sun((48,10,-30),3.5)
+    # Tanaman di tepi bawah menjadi lapisan sendiri; di latar hanya bayangannya yang tersisa.
+    for o in bpy.context.scene.objects:
+        if o.type not in('MESH','CURVE'): continue
+        r=o
+        while r.parent: r=r.parent
+        front=r.type=='EMPTY' and r.location.y<-2.55
+        if F and not front: o.hide_render=True
+        if not F and front: o.visible_camera=False
+    CAM();render(out,int(2160*q),int(900*q),int(20 if q<.6 else 40),exp=.1 if not night else .35)
+KENDARAAN=dict(motor=lambda:motor((0,-1.62),0,'orange','blue','yellow',1.45),angkot=lambda:angkot((0,-1.62),0,s=1.25),mobil=lambda:car((0,-1.6),0,'yellow',1.15),bus=lambda:bus((0,-.62),180,s=1.15),sedan=lambda:car((0,-.62),180,'red',1.15))
+def sprite(k,kind,out,q=1):
+    """Satu kendaraan dengan kamera, ukuran, dan cahaya yang sama dengan pemandangannya."""
+    reset();cahaya(kind);o=catcher();o.location=(0,0,.066)
+    if k=='awan': bpy.data.objects.remove(o);cloud((0,10,7.6),1.3,{'cerah':'cloud','hujan':'#D3DDEC','badai':'#97A5C6','malam':'#93A2D6'}[kind])
+    else: KENDARAAN[k]()
+    CAM();r=bpy.context.scene.render;r.use_border=True;r.border_min_x,r.border_max_x=.38,.62;r.border_min_y,r.border_max_y=(.62,1) if k=='awan' else (0,.33)
+    render(out,int(2160*q),int(900*q),int(20 if q<.6 else 40),exp=.1 if kind!='malam' else .35)
+def rider(out,q=1,part='semua',f=0,n=12):
+    solo(out,q,part,f,n,'rider')
+def van(out,q=1,part='semua',f=0,n=12):
+    solo(out,q,part,f,n,'van')
+def solo(out,q,part,f,n,which):
+    """part: semua (diam), latar (tanpa kendaraan dan garis jalan), jalan (satu frame kendaraan yang melaju)."""
+    reset();world();sun((48,10,-30),3.5);a=int(f)/n;t=a*math.tau;isi=part!='latar'
     P=rrect(5.6,4.4,1.5);prism(P,.35,'grass',-.35,.12);prism([(x*.98,y*.98) for x,y in P],.4,'soil',-.74,.12);prism([(x*.92,y*.92) for x,y in P],.25,'soil2',-.97,.1)
-    road([(-2.78,-.5),(-1,-.75),(1,-.6),(2.78,-.95)],1.35)
-    motor((.1,-.72),2,'orange','blue','yellow',2.05,box_c=None)
-    palm((-1.9,1.05),1.25,(.35,0),20);house((1.45,1.25),1.35,1.1,.85,'wall','roof',rot=-6);tree((-.4,1.45),.95,'leaf2',2);tree((2.35,.65),.6,'leaf',4);bush((-1.2,.6),1);bush((.35,.75),.8);bush((-2.0,-1.65),.9);bush((1.9,-1.75),.9);bush((2.2,-1.6),.6);tlight((-1.35,.32),0,s=.95)
-    g=pin((1.55,.4,2.05),'blue',1.15);pinface(g,d=(.35,-.94));cloud((-1.7,1.6,3.75),.62);cloud((2.35,2.0,4.0),.5)
-    camera((5.2,-14.5,6.2),(.05,0,1.42),62);render(out,int(1200*q),int(1200*q),int(24 if q<.6 else 110),exp=.12)
-def van(out,q=1):
-    reset();world();sun((48,10,-30),3.5)
-    P=rrect(5.6,4.4,1.5);prism(P,.35,'grass',-.35,.12);prism([(x*.98,y*.98) for x,y in P],.4,'soil',-.74,.12);prism([(x*.92,y*.92) for x,y in P],.25,'soil2',-.97,.1)
-    road([(-2.78,-.75),(-1,-.6),(1,-.8),(2.78,-.6)],1.4)
-    angkot((-.1,-.72),0,s=1.95);warung((-1.35,1.0),0);ruko((1.3,1.25),'wall2',0,'blue',2.0,1.3);palm((.2,1.35),1.2,(-.3,0),20);tree((-2.25,.75),.65,'leaf',3);tree((2.35,.7),.65,'leaf2',5);bush((-.4,.62),.8);bush((-2.0,-1.65),.9);bush((.4,-1.8),.8);bush((2.0,-1.6),1);cone((1.55,-1.62,0),.75);
-    g=pin((-1.95,1.0,2.0),'orange',1.05);pinface(g,d=(.35,-.94));cloud((1.0,1.8,3.95),.62);cloud((-1.2,2.0,4.15),.45)
-    camera((5.2,-14.5,6.2),(.05,0,1.42),62);render(out,int(1200*q),int(1200*q),int(24 if q<.6 else 110),exp=.12)
+    if which=='rider':
+        R0=[(-2.78,-.5),(-1,-.75),(1,-.6),(2.78,-.95)];road(R0,1.35,dash=False)
+        palm((-1.9,1.05),1.25,(.35,0),20);house((1.45,1.25),1.35,1.1,.85,'wall','roof',rot=-6);tree((-.4,1.45),.95,'leaf2',2);tree((2.35,.65),.6,'leaf',4);bush((-1.2,.6),1);bush((.35,.75),.8);bush((-2.0,-1.65),.9);bush((1.9,-1.75),.9);bush((2.2,-1.6),.6);tlight((-1.35,.32),0,s=.95)
+        g=pin((1.55,.4,2.05),'blue',1.15);pinface(g,d=(.35,-.94));cloud((-1.7,1.6,3.75),.62);cloud((2.35,2.0,4.0),.5)
+    else:
+        R0=[(-2.78,-.75),(-1,-.6),(1,-.8),(2.78,-.6)];road(R0,1.4,dash=False)
+        warung((-1.35,1.0),0);ruko((1.3,1.25),'wall2',0,'blue',2.0,1.3);palm((.2,1.35),1.2,(-.3,0),20);tree((-2.25,.75),.65,'leaf',3);tree((2.35,.7),.65,'leaf2',5);bush((-.4,.62),.8);bush((-2.0,-1.65),.9);bush((.4,-1.8),.8);bush((2.0,-1.6),1);cone((1.55,-1.62,0),.75)
+        g=pin((-1.95,1.0,2.0),'orange',1.05);pinface(g,d=(.35,-.94));cloud((1.0,1.8,3.95),.62);cloud((-1.2,2.0,4.15),.45)
+    if part=='jalan':
+        for o in list(bpy.data.objects):
+            if o.type in('MESH','CURVE'): o.is_holdout=True
+    if isi:
+        road(R0,1.35 if which=='rider' else 1.4,base=False,shift=a)
+        o=cyl((.1,-.72,.082),.8 if which=='rider' else 1.35,.004,'dark',bev=0,alpha=.28 if part=='jalan' else .001);o.scale=(1,.3,1)
+        if which=='rider': motor((.1,-.72),2,'orange','blue','yellow',2.05,spin=144*a,bob=.008*math.sin(t*2))
+        else: angkot((-.1,-.72),0,s=1.95,spin=144*a,bob=.012*math.sin(t*2))
+    camera((5.2,-14.5,6.2),(.05,0,1.42),62);render(out,int(1200*q),int(1200*q),int(20 if q<.8 else 72),exp=.12)
 def disc(c='grass',r=1.5):
     cyl((0,0,-.14),r,.28,c,bev=.1,n=72);cyl((0,0,-.36),r*.955,.24,'soil',bev=.08,n=72)
 def icon(k,out,q=1):
@@ -120,5 +136,10 @@ def obj(k,out,q=1):
         sh(1,'blue',0,.34);sh(.76,'white',-.12,.2);tube([(-.3,-.27,1.08),(-.08,-.27,.82),(-.08,-.27,.82),(.34,-.27,1.34)],.075,'green');cone((-1.02,-.5,0),.8);cone((1.02,-.42,0),.8);bush((-.85,.55),1);bush((.9,.55),1);look=(0,0,.88)
     camera((1.9,-9.4,4.6),look,70);render(out,int(640*q),int(640*q),int(24 if q<.6 else 110),exp=.12)
 if __name__=='__main__':
-    f,k,o,q=sys.argv[1:5];q=float(q)
-    {'weather':weather,'icon':icon,'obj':obj}.get(f,lambda k,o,q:(rider if k=='rider' else van)(o,q))(k,o,q)
+    f,k,o,q=sys.argv[1:5];q=float(q);x=sys.argv[5:]
+    if f=='weather': weather(k,o,q,*x)
+    elif f=='sprite': sprite(k,x[0],o,q)
+    elif f=='solo': (rider if k=='rider' else van)(o,q,*x)
+    elif f=='jalan':  # semua frame kendaraan yang melaju
+        for i in range(12): (rider if k=='rider' else van)(f'{o}-{i:02d}.png',q,'jalan',i)
+    else: {'icon':icon,'obj':obj}[f](k,o,q)
