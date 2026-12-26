@@ -42,6 +42,16 @@ Di laptop, halaman Masuk punya tombol untuk langsung masuk sebagai ketiganya. La
 
 Aplikasi ini satu server Node biasa, jadi bisa dipasang di mana saja yang menerima Docker atau `npm start`. Tidak perlu tunnel.
 
+### Gratis: Vercel + Turso
+
+Cara yang dipakai sekarang. Vercel tidak menyimpan file, jadi datanya ada di Turso.
+
+1. Buat database di https://turso.tech, lalu salin URL (`libsql://...`) dan token-nya.
+2. Di https://vercel.com pilih Add New, Project, lalu impor repo ini.
+3. Isi `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `SUPERADMIN_USERNAME`, `SUPERADMIN_PASSWORD`, dan `DEMO_PASSWORD`, lalu Deploy.
+
+Server berjalan di Singapura (`sin1`, diatur di `vercel.json`) supaya dekat dengan databasenya.
+
 ### Gratis: Render + Turso
 
 Disk Render gratis terhapus setiap kali servernya tidur, jadi datanya disimpan di Turso.
@@ -76,15 +86,15 @@ Data tersimpan di folder `data/`. Pasang HTTPS di depannya (Caddy atau Nginx), k
 ```
 app/            halaman dan API
 components/
-  ui/           Art, Avatar, Button, Card, Dialog, Field, Chips, Badge, StatRow, EmptyState, Toast, ...
+  ui/           Art, Avatar, Button, Card, Dialog, Field, Select, Chips, Badge, StatusIcon, LiveArt, StatRow, EmptyState, Toast, ...
   charts/       ColumnChart, BarList, Heatmap
-  layout/       AppNav, PageHeader, SceneBackdrop, RoleGate
+  layout/       AppNav, PageHeader, RoadTraffic, SceneBackdrop, RoleGate
   forms/        CityCombobox, CitySearch, PhotoField
   reports/      ReportCard, ReportFeed, ReportForm, ModerationQueue
   dashboard/ map/ account/ admin/ landing/
 hooks/          useSession, useLoad, useNotice, useConfirm
-lib/            database, cuaca, BMKG, format, metadata laporan
+lib/            database, cuaca, BMKG, format, metadata laporan, arti warna status
 art/            sumber model 3D (Blender Python) untuk public/ilustrasi
 ```
 
-Semua ilustrasi dibuat khusus untuk proyek ini. Untuk mengubahnya, edit `art/scenes.py` (adegan) atau `art/icons.py` (ikon, avatar, logo) lalu jalankan `art/render.sh`.
+Semua ilustrasi dibuat khusus untuk proyek ini. Untuk mengubahnya, edit `art/scenes.py` (adegan) atau `art/icons.py` (ikon, avatar, logo) lalu jalankan `art/render.sh`. Kendaraan, awan, dan tanaman depan dirender terpisah di `public/ilustrasi/lapis` supaya bisa bergerak; posisinya dicatat di `lib/scene-sprites.json`.
